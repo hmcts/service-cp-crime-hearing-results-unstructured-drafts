@@ -15,14 +15,15 @@ global uk.gov.moj.cpp.authz.http.providers.UserAndGroupProvider userAndGroupProv
 // NO RULES YET: the service serves no business endpoint, so every business request is refused.
 // Each endpoint adds its route to ActionRoute.ROUTES and its rule here in the same change. The
 // usersgroups permission each action requires must be confirmed against the usersgroups static data
-// before its rule is written. For example:
+// before its rule is written. The actions and their permissions are set out in the LLD
+// ("CRA-CPR Tool Replacement – Low-Level Design", sections 3.2 and 4.9). For example:
 //
 // rule "Allow - load the day's submission state"
 // when
 //   $o: Outcome()
-//   $a: Action(name == "unstructureddrafts.get-submission")
+//   $a: Action(name == "unstructured-drafts.get-submission")
 //   eval(userAndGroupProvider.hasPermission($a,
-//       "{\"object\":\"<to be confirmed>\",\"action\":\"<to be confirmed>\"}"))
+//       "{\"object\":\"Send results to admin (CPR)\",\"action\":\"Access\"}"))
 // then
 //   $o.setSuccess(true);
 // end
