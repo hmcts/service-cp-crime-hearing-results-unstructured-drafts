@@ -1,7 +1,7 @@
 {
-  "connectionString": "${file:/mnt/secrets/PathFinder/app-insights-connection-string}",
+  "connectionString": "${APPLICATIONINSIGHTS_CONNECTION_STRING}",
   "role": {
-    "name": "PathFinder-api-service"
+    "name": "service-cp-crime-hearing-results-unstructured-drafts"
   },
   "sampling": {
     "overrides": [
@@ -10,7 +10,7 @@
         "attributes": [
           {
             "key": "http.url",
-            "value": "https?://[^/]+/health.*",
+            "value": "https?://[^/]+/(.*/)?(actuator/)?health.*",
             "matchType": "regexp"
           }
         ],

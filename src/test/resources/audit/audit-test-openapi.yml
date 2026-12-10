@@ -1,0 +1,18 @@
+# Minimal OpenAPI document for AuditConfigurationIT only: the audit filter needs one to start. The
+# service's real document arrives with the API contract artefact (openapi/openapi-spec.yml).
+openapi: 3.0.3
+info:
+  title: audit wiring test
+  version: 0.0.0
+paths:
+  /hearings/{hearingId}:
+    get:
+      parameters:
+        - name: hearingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK

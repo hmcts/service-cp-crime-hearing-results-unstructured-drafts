@@ -1,153 +1,94 @@
-# HMCTS Crime Service Spring Boot Template
+# service-cp-crime-hearing-results-unstructured-drafts
 
-This repository provides a template for building Spring Boot applications. While the initial use case was for the HMCTS API Marketplace, the template is designed to be reusable across jurisdictions and is intended as a base paved path for wider adoption.
+Unstructured drafts service for the Crime Common Platform (CRA-216, "CPR tool replacement –
+Magistrates"). Magistrates' legal advisers type free-text results per offence and application for
+one hearing sitting day, save them as a draft, and send them to the courthouse admin inbox as
+numbered versions.
 
-It includes essential configurations, dependencies, and recommended practices to help teams get started quickly.
+> **Status: service foundation only.** The repository has the HMCTS Spring Boot build, security,
+> audit, observability and CI/CD baseline. No business endpoint is implemented yet; every business
+> request is refused until its endpoint, route and authorisation rule land together.
 
-**Note:** This template is not a framework, nor is it intended to evolve into one. It simply leverages the Spring ecosystem and proven libraries from the wider engineering community.
+The REST contract lives in
+[api-cp-crime-hearing-results-unstructured-drafts](https://github.com/hmcts/api-cp-crime-hearing-results-unstructured-drafts).
+Once it is released, this service consumes it through the `apiSpec` Gradle configuration and
+implements the generated interfaces (`uk.gov.hmcts.cp.unstructureddrafts.openapi.api`).
 
-As HMCTS services are hosted on Azure, the included dependencies reflect this. Our aim is to stay as close to the cloud as possible in order to maximise alignment with the Shared Responsibility Model and achieve optimal security and operability.
+## Endpoints
 
-## Want to Build Your Own Path?
+The context path is `/unstructured-drafts`; the port is `4550`.
 
-That’s absolutely fine — but if you do, make sure your approach meets the following baseline requirements:
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness` | Health probes (no user needed) |
+| GET | `/actuator/info` | Build and git information |
+| GET | `/actuator/prometheus` | Metrics |
 
-* Security – All services must meet HMCTS security standards, including vulnerability scanning and least privilege access.
-* Observability – Logs, metrics, and traces must be integrated into HMCTS observability stack (e.g. Azure Monitoring).
-* Audit – Systems must produce audit trails that meet legal and operational requirements.
-* CI/CD Integration – Pipelines must include automated testing, deployments to multiple environments, and use approved tooling (e.g. GitHub Actions or Azure DevOps).
-* Compliance & Policy Alignment – Services must align with HMCTS/MoJ policies (e.g. Coding in the Open, mandatory security practices).
-* Ownership & Support – Domain teams must clearly own the service, maintain a support model, and define escalation paths.
+The business endpoints are defined by the API contract and are not built yet.
 
-## Implementation Patterns & Demo Project
+## Security and audit
 
-This template is intentionally bare-bones. It provides the core Spring Boot scaffold — actuator, observability, logging — without any domain-specific or infrastructure patterns built in.
+- **Authentication**: every request outside `/actuator` and `/error` needs the `CJSCPPUID` header,
+  which the IDAM gateway sets from the user's session. Without it the service answers 401.
+- **Authorisation**: `cp-auth-rules-filter` evaluates the Drools rules in
+  `src/main/resources/acl/` against the caller's usersgroups permissions. `ActionHeaderFilter` names
+  the action from the request method and path (`ActionRoute.ROUTES`) and refuses vendor media types
+  (415/406), so a caller can never choose the action. With no routes and no rules yet, every
+  business request is refused with 403.
+- **Audit**: `cp-audit-filter-springboot` publishes each request and response to the Common
+  Platform audit topic on Artemis. It is off unless `AUDIT_ENABLED=true`, and it can only be
+  enabled once the API contract artefact (which carries the OpenAPI document the filter reads) is a
+  dependency.
 
-For ready-to-use implementation guides and working code examples, see the demo project:
+## Configuration
 
-> 🔗 **[service-hmcts-springboot-demo](https://github.com/hmcts/service-hmcts-springboot-demo)**
+| Variable | Default | Purpose |
+|---|---|---|
+| `SERVER_PORT` | `4550` | HTTP port |
+| `SERVER_SERVLET_CONTEXT_PATH` | `/unstructured-drafts` | Context path |
+| `CP_BASE_URL` | `http://localhost:8080` | Host of the gateway to the Common Platform context APIs (usersgroups permissions lookup) |
+| `AUTHZ_ENABLED` | `true` | Authorisation filter on/off |
+| `AUDIT_ENABLED` | `false` | Audit filter on/off |
+| `AUDIT_ARTEMIS_HOSTS`, `AUDIT_ARTEMIS_PORT` | `localhost`, `61616` | Audit broker |
+| `AUDIT_ARTEMIS_USER`, `AUDIT_ARTEMIS_PASSWORD` | empty | Audit broker credentials (from Key Vault) |
+| `AUDIT_ARTEMIS_SSL_ENABLED`, `AUDIT_ARTEMIS_VERIFY_HOST` | `false` | Audit broker TLS |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | none | Application Insights agent (from Key Vault) |
+| `OTEL_TRACES_URL`, `OTEL_METRICS_ENABLED`, `OTEL_METRICS_URL`, `TRACING_SAMPLER_PROBABILITY` | local values | OpenTelemetry export |
 
-Each pattern lives in its own module or folder so you can browse, copy, or cherry-pick exactly what you need:
+## Build and run
 
-### Controllers & API
-| Demo | Branch |
-|---|---|
-| REST controller (request/response, validation, error handling) | [`controller-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/controller-demo) |
-| Exception handling | [`exception-handling-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/exception-handling-demo) |
-| API versioning | [`api-versioning-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/api-versioning-demo) |
-| OpenAPI client (calling downstream services) | [`openapi-client-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/openapi-client-demo) |
-| API tests | [`api-test-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/api-test-demo) |
-
-### Database / Persistence
-| Demo | Branch |
-|---|---|
-| JPA + PostgreSQL (Spring Boot 4) | [`postgres-springboot4`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/postgres-springboot4) |
-| Encrypted columns | [`postgres-encrypt-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/postgres-encrypt-demo) |
-| Pessimistic locking | [`postgres-lock`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/postgres-lock) |
-| Flyway Java-based migrations | [`flyway-java-migration-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/flyway-java-migration-demo) |
-
-### Messaging
-| Demo | Branch |
-|---|---|
-| Service Bus queue | [`servicebus-queue-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/servicebus-queue-demo) |
-| Service Bus topic / subscription | [`servicebus-topic-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/servicebus-topic-demo) |
-| Service Bus retry handling | [`servicebus-retry-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/servicebus-retry-demo) |
-
-### Security & Auth
-| Demo | Branch |
-|---|---|
-| JWT auth filter | [`jwt-token-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/jwt-token-demo) |
-| Auth filter | [`auth-filter-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/auth-filter-demo) |
-| Outbound HMAC auth | [`outbound-auth-hmac-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/outbound-auth-hmac-demo) |
-| Entra ID (Azure AD) | [`feature/entra-auth-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/feature/entra-auth-demo) |
-
-### Observability & Monitoring
-| Demo | Branch |
-|---|---|
-| Actuator endpoints | [`actuator-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/actuator-demo) |
-| Azure Monitor integration | [`azure-monitor-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/azure-monitor-demo) |
-| Audit filter | [`audit-filter-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/audit-filter-demo) |
-| Audit filter (Logback) | [`audit-filter-logback-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/audit-filter-logback-demo) |
-
-### Azure
-| Demo | Branch |
-|---|---|
-| Key Vault | [`azure-vault-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/azure-vault-demo) |
-| APIM integration | [`apim-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/apim-demo) |
-| Azurite (local Azure Storage) | [`azure-azureite-storage`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/azure-azureite-storage) |
-
-### Other
-| Demo | Branch |
-|---|---|
-| Clock / time abstraction (testable) | [`clock-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/clock-demo) |
-| JSON mapper patterns | [`json-mapper-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/json-mapper-demo) |
-| Gradle test configuration | [`gradle-test-demo`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/gradle-test-demo) |
-| Misc Java patterns | [`misc-java-demos`](https://github.com/hmcts/service-hmcts-springboot-demo/tree/misc-java-demos) |
-
-### Don't see the pattern you need?
-
-If you've built something useful that isn't covered above — **please add it to the demo project as an exemplar**. A new module or folder per pattern keeps things easy to discover and copy. Raise a PR against [service-hmcts-springboot-demo](https://github.com/hmcts/service-hmcts-springboot-demo) with your working example and a short README explaining the pattern.
-
----
-
-## Documentation
-
-Further documentation can be found in the [docs](docs) directory.
-
-### Key Documentation
-- [Spring Boot v4 Upgrade Guide](docs/SpringUpgradev4.md) - Details on the Spring Boot v4 upgrade, tracing test fixes, and code refactoring improvements
-- [Logging Documentation](docs/Logging.md) - Logging configuration and best practices
-- [Pipeline Documentation](docs/PIPELINE.md) - CI/CD pipeline configuration and deployment processes
-
-### Prerequisites
-
-- ☕️ **Java 25 or later**: Ensure Java is installed and available on your `PATH`.
-- ⚙️ **Gradle**: [Install Gradle](https://gradle.org/install/). The project itself defines which Gradle version to use (gradle/wraper/gradle-wrapper.properties).
-
-You can verify installation with:
-```bash
-java -version
-gradle -v
-```
-
-## Installation
-
-### Build
-```bash
-gradle build
-```
-
-`build` will run all tests.
-
-### Tests
-- `gradle test` for running unit and integration tests
-
-## Static code analysis
-
-Install PMD
+Requires JDK 25 and Docker. Always use the Gradle wrapper.
 
 ```bash
-brew install pmd
-```
-```bash
-pmd check \
-    --dir src/main/java \
-    --rulesets \
-    .github/pmd-ruleset.xml \
-    --format html \
-    -r build/reports/pmd/pmd-report.html
+./gradlew build                     # compile, tests, Checkstyle, PMD and the JaCoCo coverage gate
+./gradlew jacocoTestReport check    # what CI runs
+./gradlew pmdMain pmdTest           # PMD alone
+docker compose up -d                # WireMock (stands in for usersgroups) and the service
+./scripts/container-smoke.sh        # build the image and check it starts, is ready and is guarded
+./gradlew bootRun                   # run from source against `docker compose up -d wiremock`
 ```
 
-Run PMD from Gradle
+## CI/CD
 
-```
-gradle pmdTest
-```
+GitHub Actions (`.github/workflows/`):
 
-### Contribute to This Repository
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `ci-draft.yml` → `ci-build-publish.yml` | PRs, pushes to `main` and `team/**`, merge queue | Version, assemble, test + static analysis + coverage gate, container smoke; on push also publish the jar, build and Trivy-scan the image, and trigger ADO pipeline 460 |
+| `ci-released.yml` | GitHub release | Reject draft API versions, then the same pipeline with the release version |
+| `code-analysis.yml` | PRs | PMD through Gradle |
+| `codeql.yml` | PRs, pushes, weekly | CodeQL, SBOM and an OWASP ZAP baseline scan |
+| `secrets-scanner.yml` | PRs, pushes, weekly | gitleaks and TruffleHog |
+| `post-merge-catch-up.yml` | schedule | Runs main's workflows for merges made by the Actions token (Dependabot) |
 
-Contributions are welcome! Please see the [CONTRIBUTING.md](.github/CONTRIBUTING.md) file for guidelines.
+ADO pipeline 460 pushes the image to ACR and the shared `springboot-app` Helm chart deploys it.
+Secrets come from Azure Key Vault through the Secrets Store CSI driver. See
+[docs/PIPELINE.md](docs/PIPELINE.md) and [docs/Logging.md](docs/Logging.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md). Code owners: `@hmcts/cp-court-hearing`.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details
+This project is licensed under the [MIT License](LICENSE).

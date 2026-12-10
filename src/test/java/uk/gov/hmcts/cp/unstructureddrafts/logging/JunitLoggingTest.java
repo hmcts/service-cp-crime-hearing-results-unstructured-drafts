@@ -1,18 +1,17 @@
-package uk.gov.hmcts.cp.logging;
+package uk.gov.hmcts.cp.unstructureddrafts.logging;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
-import org.junit.jupiter.api.Test;
-import org.slf4j.MDC;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 class JunitLoggingTest {
@@ -29,7 +28,7 @@ class JunitLoggingTest {
         assertThat(capturedFields)
                 .containsEntry("traceId", "1234-1234")
                 .containsKey("timestamp") // or keep .get("timestamp").isNotNull()
-                .containsEntry("logger_name", "uk.gov.hmcts.cp.logging.JunitLoggingTest")
+                .containsEntry("logger_name", "uk.gov.hmcts.cp.unstructureddrafts.logging.JunitLoggingTest")
                 .containsEntry("thread_name", "Test worker")
                 .containsEntry("level", "INFO")
                 .containsEntry("message", "junit test message");

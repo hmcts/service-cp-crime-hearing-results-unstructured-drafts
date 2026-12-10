@@ -25,13 +25,21 @@ bin/main/application.yaml
 *.ipr
 
 .DS_Store
+*/.DS_Store
 
 applicationinsights-agent-*.jar
 *.log
 
 .env
 
-.DS_Store
-*/.DS_Store
+# Local-only tool state (team-shared agents, rules and skills under .claude/ may be tracked)
+.agents/
+.claude/settings.local.json
+.claude/projects/
+.claude/todos/
+.claude/shell-snapshots/
+.claude/worktrees/
 
-.claude
+.codex
+.codex/
+.gemini/

@@ -1,0 +1,46 @@
+package uk.gov.hmcts.cp.unstructureddrafts.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import uk.gov.hmcts.cp.filter.audit.AuditFilter;
+
+/**
+ * The HMCTS audit filter is wired from configuration: off by default, and registered when an
+ * environment sets {@code audit.http.enabled} and the OpenAPI document it reads path parameters from
+ * is on the classpath. The broker connection is only opened when the first audit message is sent,
+ * so no broker is needed to prove the wiring.
+ */
+class AuditConfigurationIT {
+
+    @Nested
+    @SpringBootTest
+    class WhenDisabled {
+
+        @Resource
+        private ApplicationContext context;
+
+        @Test
+        void the_audit_filter_should_not_be_registered_by_default() {
+            assertThat(context.getBeanNamesForType(AuditFilter.class)).isEmpty();
+        }
+    }
+
+    @Nested
+    @SpringBootTest(properties = {"audit.http.enabled=true", "audit.http.openapi-rest-spec=audit-test-openapi.yml",
+        "cp.audit.hosts=localhost", "cp.audit.port=61616"})
+    class WhenEnabled {
+
+        @Resource
+        private ApplicationContext context;
+
+        @Test
+        void the_audit_filter_should_be_registered_when_enabled() {
+            assertThat(context.getBeanNamesForType(AuditFilter.class)).hasSize(1);
+        }
+    }
+}
