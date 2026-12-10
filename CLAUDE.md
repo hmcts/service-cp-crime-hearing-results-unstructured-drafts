@@ -19,10 +19,13 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
 - Auth: `cp-auth-rules-filter` (Drools rules under `src/main/resources/acl/*.drl`) plus
   `ActionHeaderFilter`, which sets `CPP-ACTION` from `ActionRoute.ROUTES`; `CJSCPPUID` is required
   on every business request
+- Database: PostgreSQL 17 + Flyway + Spring Data JPA (`ddl-auto: validate`). Database, user and
+  schema are all `unstructured_drafts`; local compose `db` on `localhost:55433`
 - Audit: `cp-audit-filter-springboot` (Artemis), off unless `AUDIT_ENABLED=true`
 - Observability: actuator (health probes, info, prometheus), OpenTelemetry, JSON logging
   (logstash encoder), Application Insights agent config in `lib/applicationinsights.json`
-- Tests: JUnit 5, AssertJ, MockMvc, WireMock (`docker/wiremock` stubs the CP context APIs)
+- Tests: JUnit 5, AssertJ, MockMvc, WireMock (`docker/wiremock` stubs the CP context APIs),
+  Testcontainers Postgres 17 — every `@SpringBootTest` must `@Import(PostgresTestConfiguration.class)`
 - Provenance: created from `hmcts/service-hmcts-crime-springboot-template`, aligned with the
   reference service `hmcts/service-cp-crime-hearing-bulk-resulting`. **Never scaffold from
   scratch or with Spring Initializr** — estate conventions come from the template.
@@ -38,6 +41,7 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
 | `config/checkstyle/` | Google checks + test-only suppressions |
 | `.github/pmd-ruleset.xml`, `.github/pmd-test-ruleset.xml` | PMD rules for main and test |
 | `src/main/resources/acl/` | Authorisation rules |
+| `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
 | `docker/`, `docker-compose.yml`, `scripts/container-smoke.sh` | Image entrypoint, local stack, smoke gate |
 
 ## Contract Rule
@@ -47,6 +51,18 @@ release, add it to `gradle/libs.versions.toml` and to `build.gradle` as `apiSpec
 the generated interfaces** — never hand-write a controller signature or model the contract
 defines. Contract changes are made in the api repo first, released, then picked up here. Release
 builds reject draft `X.Y.Z-<sha>` api versions.
+
+## Database Rules
+- Flyway owns the schema. Never change a migration once it is on `main`; add a new one.
+- The data model is the LLD's (section 2): `submission` (one row per draft or version; `content`
+  jsonb, `hearing_ids` uuid[]) and `submission_email`. Keep its database rules: partial unique
+  index for one DRAFT per `submission_id`; unique (`submission_id`, `number`) and (`hearing_id`,
+  `hearing_day`, `number`); the DRAFT/SUBMITTED number check; a trigger refusing updates to
+  SUBMITTED rows; a GIN index on `hearing_ids` queried with `@>`.
+- Map jsonb with `@JdbcTypeCode(SqlTypes.JSON)` and uuid[] with `@JdbcTypeCode(SqlTypes.ARRAY)`;
+  the send-status query is native SQL. Link the two tables by plain columns, not a JPA relationship.
+- The outbox and task tables belong to cp-task-manager, not to these migrations.
+- Store users by user ID only; never names or email addresses.
 
 ## Adding an endpoint (checklist)
 1. Implement the generated interface method.
@@ -73,7 +89,7 @@ builds reject draft `X.Y.Z-<sha>` api versions.
 ./gradlew pmdMain pmdTest          # PMD alone
 ./gradlew checkstyleMain checkstyleTest
 ./scripts/container-smoke.sh       # image builds, becomes ready, refuses unadmitted requests
-./gradlew bootRun                  # run locally (start `docker compose up -d wiremock` first)
+./gradlew bootRun                  # run locally (start `docker compose up -d db wiremock` first)
 ```
 
 ## Conventions
@@ -91,4 +107,7 @@ builds reject draft `X.Y.Z-<sha>` api versions.
 GitHub Actions → ADO pipeline 460 → ACR → shared `springboot-app` Helm chart. Deployment wiring
 (Helm values, identity, network policy) lives in the infrastructure repos, not here. Pushes to
 `main` trigger a deploy, so never merge a change that needs configuration the environments do not
-have yet (for example a datasource or enabling audit before the broker settings exist).
+have yet. The service needs its database at start-up: the `unstructured_drafts` database and user
+and the `UD_DATASOURCE_*` settings must exist in an environment before this service deploys there.
+The LLD expects managed identity (no database password) when deployed; that needs the Azure
+passwordless JDBC support, not yet added.

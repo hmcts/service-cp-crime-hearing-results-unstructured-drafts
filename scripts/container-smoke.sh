@@ -18,13 +18,14 @@
 set -euo pipefail
 
 readonly READINESS_BUDGET_SECONDS=60
+readonly DEPENDENCY_BUDGET_SECONDS=120
 readonly BASE_URL="http://localhost:4550/unstructured-drafts"
 readonly READINESS_URL="${BASE_URL}/actuator/health/readiness"
 readonly BUSINESS_URL="${BASE_URL}/hearings/smoke"
 
 # A project name of this script's own. Everything it creates is namespaced under it, so the
 # teardown's `down --volumes` can only ever destroy what this script made, never a developer's own
-# `docker compose up`.
+# `docker compose up` and its database volume.
 readonly PROJECT_NAME="unstructureddrafts-smoke"
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -68,7 +69,21 @@ log "building the application jar"
 ./gradlew bootJar
 
 log "starting dependencies"
-compose up --detach wiremock
+compose up --detach db wiremock
+
+# Only `db` is waited on: the service cannot start without it (Flyway migrates on start-up).
+for dependency in db; do
+  log "waiting for ${dependency} to report healthy (budget ${DEPENDENCY_BUDGET_SECONDS}s)"
+  deadline=$((SECONDS + DEPENDENCY_BUDGET_SECONDS))
+  until [ "$(docker inspect --format '{{.State.Health.Status}}' \
+      "$(compose ps --quiet "$dependency")")" = "healthy" ]; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      log "FAIL: ${dependency} did not become healthy within ${DEPENDENCY_BUDGET_SECONDS}s"
+      exit 1
+    fi
+    sleep 2
+  done
+done
 
 log "building the application image"
 compose build app

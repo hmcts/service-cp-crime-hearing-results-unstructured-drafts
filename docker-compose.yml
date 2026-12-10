@@ -1,10 +1,17 @@
 # Local development stack.
 #
-# Everything here is LOCAL ONLY. Deployed environments take their settings and secrets from Key
-# Vault through the Secrets Store CSI driver.
+# Everything here is LOCAL ONLY. The database credentials below are development defaults, committed
+# so the stack starts with no .env file; deployed environments take their settings and secrets from
+# Key Vault through the Secrets Store CSI driver.
 #
-#   docker compose up -d wiremock      # dependencies, for ./gradlew bootRun
+#   docker compose up -d db wiremock   # dependencies, for ./gradlew bootRun
 #   docker compose up -d               # the service in its container as well
+#
+# `db` is Postgres 17 (the version the LLD's data model was checked on) with the database and user
+# `unstructured_drafts`. It listens on localhost:55433 so it can run beside other services' local
+# databases (cp-case-document-knowledge-service uses 55432). Flyway creates the schema on start-up.
+#
+#   psql postgresql://unstructured_drafts:unstructured_drafts@localhost:55433/unstructured_drafts
 #
 # `wiremock` stands in for the Common Platform APIs the service calls. Today that is only the
 # usersgroups permissions lookup made by the authorisation filter; its stubs in docker/wiremock/ are
@@ -28,10 +35,32 @@ services:
       - "4550:4550"
     environment:
       SERVER_PORT: 4550
+      UD_DATASOURCE_URL: jdbc:postgresql://db:5432/unstructured_drafts
+      UD_DATASOURCE_USERNAME: unstructured_drafts
+      UD_DATASOURCE_PASSWORD: unstructured_drafts
       CP_BASE_URL: http://wiremock:8080
     depends_on:
+      db:
+        condition: service_healthy
       wiremock:
         condition: service_started
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: unstructured_drafts
+      POSTGRES_USER: unstructured_drafts
+      POSTGRES_PASSWORD: unstructured_drafts
+    ports:
+      - "55433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U unstructured_drafts -d unstructured_drafts" ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
 
   wiremock:
     image: wiremock/wiremock:3.13.2
@@ -40,3 +69,6 @@ services:
     volumes:
       - ./docker/wiremock:/home/wiremock
     command: ["--global-response-templating", "--disable-banner"]
+
+volumes:
+  db-data:

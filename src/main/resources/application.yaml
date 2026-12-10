@@ -7,6 +7,44 @@ spring:
   jackson:
     default-property-inclusion: non_null
 
+  # Postgres database, user and schema `unstructured_drafts` (LLD section 9). Because the schema has
+  # the user's name, Postgres's default search_path ("$user", public) puts every connection in it.
+  # The defaults match the `db` service in docker-compose.yml and are for local development only;
+  # deployed environments set UD_DATASOURCE_URL, _USERNAME and _PASSWORD.
+  datasource:
+    url: ${UD_DATASOURCE_URL:jdbc:postgresql://localhost:55433/unstructured_drafts}
+    username: ${UD_DATASOURCE_USERNAME:unstructured_drafts}
+    password: ${UD_DATASOURCE_PASSWORD:unstructured_drafts}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: unstructured-drafts-hikari
+      maximum-pool-size: ${UD_DB_POOL_SIZE:10}
+      minimum-idle: ${UD_DB_MIN_IDLE:2}
+      connection-timeout: ${UD_DB_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${UD_DB_IDLE_TIMEOUT:600000}
+      max-lifetime: ${UD_DB_MAX_LIFETIME:1800000}
+      keepalive-time: ${UD_DB_KEEPALIVE_TIME:300000}
+      validation-timeout: ${UD_DB_VALIDATION_TIMEOUT:5000}
+      auto-commit: false
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema; Hibernate only checks its entities against it
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: unstructured_drafts
+      hibernate.jdbc.time_zone: UTC
+      hibernate.connection.provider_disables_autocommit: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # The service owns one schema; Flyway creates it and keeps its history table there
+    schemas: unstructured_drafts
+    default-schema: unstructured_drafts
+    create-schemas: true
+
 server:
   port: ${SERVER_PORT:4550}
   servlet:

@@ -9,9 +9,13 @@ import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
+import uk.gov.hmcts.cp.unstructureddrafts.support.PostgresTestConfiguration;
 
 @SpringBootTest
+
+@Import(PostgresTestConfiguration.class)
 @AutoConfigureMockMvc
 class ActuatorIntegrationTest {
 

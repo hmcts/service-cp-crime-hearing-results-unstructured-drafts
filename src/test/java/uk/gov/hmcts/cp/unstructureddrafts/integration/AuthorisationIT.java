@@ -14,8 +14,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import uk.gov.hmcts.cp.unstructureddrafts.support.PostgresTestConfiguration;
 
 /**
  * The service starts with the real authorisation filter, reports ready without a user, and refuses
@@ -23,6 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * it, and 406 for a vendor media type before authorisation runs.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(PostgresTestConfiguration.class)
 class AuthorisationIT {
 
     private static final String PERMISSIONS =

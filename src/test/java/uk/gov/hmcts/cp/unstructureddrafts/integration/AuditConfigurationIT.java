@@ -7,7 +7,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Import;
 import uk.gov.hmcts.cp.filter.audit.AuditFilter;
+import uk.gov.hmcts.cp.unstructureddrafts.support.PostgresTestConfiguration;
 
 /**
  * The HMCTS audit filter is wired from configuration: off by default, and registered when an
@@ -19,6 +21,7 @@ class AuditConfigurationIT {
 
     @Nested
     @SpringBootTest
+    @Import(PostgresTestConfiguration.class)
     class WhenDisabled {
 
         @Resource
@@ -33,6 +36,7 @@ class AuditConfigurationIT {
     @Nested
     @SpringBootTest(properties = {"audit.http.enabled=true", "audit.http.openapi-rest-spec=audit-test-openapi.yml",
         "cp.audit.hosts=localhost", "cp.audit.port=61616"})
+    @Import(PostgresTestConfiguration.class)
     class WhenEnabled {
 
         @Resource
