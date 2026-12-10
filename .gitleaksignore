@@ -1,0 +1,8 @@
+# Fingerprints of reviewed false positives, one per line, in gitleaks' `<commit>:<file>:<rule>:<line>`
+# form. A fingerprint is bound to its commit, so an entry covers only that line in history; new
+# findings are not silenced by this file.
+#
+# Reviewed 2026-12-10: the internal-urls rule reads the ignore entry for Claude's local settings file
+# (`settings` + `.local` + `.json`) in .gitignore as a hostname. It is a file name, not a URL. Later
+# commits spell the entry with a character class so it no longer matches (see .gitignore).
+43e8e3230a496833d0020cca52acf3bcbdf9e9bf:.gitignore:internal-urls:37
