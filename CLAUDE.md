@@ -5,12 +5,18 @@ Magistrates"). Legal advisers type free-text results per offence and application
 sitting day, save them as a draft, and send them to the courthouse admin inbox as numbered
 versions. The only caller is the hearing UI, through the IDAM gateway.
 
-**Current state: service foundation only.** Build, security, audit, observability and CI/CD are in
-place; no business endpoint exists yet.
+**Current state: service foundation only.** Build, security, audit, observability, CI/CD and the
+Postgres schema (Flyway, no tables yet) are in place; no business endpoint exists yet.
 
 ## Programme
 Crime Common Platform (CPP) — Modern by Default (MbD). Code owners: `@hmcts/cp-court-hearing`.
 Jira: CRA-216 (programme), CRA-451 (API contract).
+
+## Key Documentation
+| Document | Where |
+|---|---|
+| **Design (authoritative)** | Confluence: "CRA-CPR Tool Replacement – Low-Level Design" (LLD). Data model (section 2), API (3), workflows (4), non-functional (8), infrastructure (9). Link it, do not copy it into this repo |
+| REST contract | `hmcts/api-cp-crime-hearing-results-unstructured-drafts`, `src/main/resources/openapi/openapi-spec.yml` — the source of truth for paths, payloads and error codes |
 
 ## Stack
 - Spring Boot 4.2, Java 25 toolchain, **Gradle (wrapper) — never Maven**
@@ -21,7 +27,10 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
   on every business request
 - Database: PostgreSQL 17 + Flyway + Spring Data JPA (`ddl-auto: validate`). Database, user and
   schema are all `unstructured_drafts`; local compose `db` on `localhost:55433`
-- Audit: `cp-audit-filter-springboot` (Artemis), off unless `AUDIT_ENABLED=true`
+- Audit: `cp-audit-filter-springboot` (Artemis), off unless `AUDIT_ENABLED=true`; it cannot be
+  enabled until the API contract artefact (its OpenAPI document) is on the classpath
+- Planned per the LLD, not added yet: `cp-task-manager` (background tasks and outbox) and the Azure
+  SDK for Service Bus with managed identity
 - Observability: actuator (health probes, info, prometheus), OpenTelemetry, JSON logging
   (logstash encoder), Application Insights agent config in `lib/applicationinsights.json`
 - Tests: JUnit 5, AssertJ, MockMvc, WireMock (`docker/wiremock` stubs the CP context APIs),
@@ -35,14 +44,15 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
 |---|---|
 | `build.gradle`, `settings.gradle`, `gradle.properties` | Build entry; `projectVersion` feeds non-release artefact versions |
 | `gradle/libs.versions.toml` | **All** dependency and plugin versions (Dependabot reads it) |
-| `gradle/dependencies/*.gradle` | Shared dependency sets (java-core, spring-core) |
+| `gradle/dependencies/*.gradle` | Shared dependency sets (java-core, spring-core, spring-db) |
 | `gradle/github/*.gradle` | Toolchain, repositories/publishing, PMD, Checkstyle, tests + coverage gate, jar |
 | `gradle/apispec-validation.gradle` | `validateApiSpecVersions` (release gate) |
 | `config/checkstyle/` | Google checks + test-only suppressions |
 | `.github/pmd-ruleset.xml`, `.github/pmd-test-ruleset.xml` | PMD rules for main and test |
 | `src/main/resources/acl/` | Authorisation rules |
 | `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
-| `docker/`, `docker-compose.yml`, `scripts/container-smoke.sh` | Image entrypoint, local stack, smoke gate |
+| `Dockerfile` | The one image definition, used by local compose, the GitHub image build and ADO. Do not add a second (test-only) Dockerfile unless the local stack needs something that must never ship |
+| `docker/`, `docker-compose.yml`, `scripts/container-smoke.sh` | Entrypoint and WireMock stubs, local stack (`db`, `wiremock`, `app`), smoke gate |
 
 ## Contract Rule
 The REST contract is owned by `hmcts/api-cp-crime-hearing-results-unstructured-drafts`
@@ -69,7 +79,8 @@ builds reject draft `X.Y.Z-<sha>` api versions.
 2. Add its `ActionRoute` (methods + whole-path pattern + action name) to `ActionRoute.ROUTES`.
 3. Add the Drools rule admitting that action to `src/main/resources/acl/`, with the usersgroups
    permission confirmed against usersgroups static data.
-4. Unit tests plus an `*IT` through the real filter chain (401 / 403 / admitted).
+4. Unit tests plus an `*IT` through the real filter chain (401 / 403 / admitted), importing
+   `PostgresTestConfiguration`.
 5. When the first endpoint lands, replace the 403 check in `scripts/container-smoke.sh` with an
    authorised read.
 
@@ -91,6 +102,18 @@ builds reject draft `X.Y.Z-<sha>` api versions.
 ./scripts/container-smoke.sh       # image builds, becomes ready, refuses unadmitted requests
 ./gradlew bootRun                  # run locally (start `docker compose up -d db wiremock` first)
 ```
+
+Docker must be running for the tests (Testcontainers). There is one compose file, at the repo
+root. Full local stack:
+```bash
+docker compose down --volumes      # also wipes the local database
+./gradlew clean build
+docker compose build app
+docker compose up -d
+curl http://localhost:4550/unstructured-drafts/actuator/health/readiness
+```
+Local database: `localhost:55433`, database, user and password `unstructured_drafts`, schema
+`unstructured_drafts`. Change the schema only through a new Flyway migration, never by hand.
 
 ## Conventions
 - Conventional Commits. Branches: `feat/…`, `fix/…`, `chore/…`, or `team/**` for shared team
