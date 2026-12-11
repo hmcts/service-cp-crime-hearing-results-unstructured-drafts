@@ -13,8 +13,11 @@ lombok = "1.18.48"
 mapstruct = "1.6.3"
 wiremock = "3.13.2"
 testcontainers = "1.21.4"
+checkstyle = "14.5.0"
 
 [libraries]
+# Read by gradle/github/checkstyle.gradle as the tool version; listed here so Dependabot updates it.
+checkstyle = { module = "com.puppycrawl.tools:checkstyle", version.ref = "checkstyle" }
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }
 spring-boot-starter-aspectj = { module = "org.springframework.boot:spring-boot-starter-aspectj" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }

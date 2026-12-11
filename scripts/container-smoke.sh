@@ -8,6 +8,7 @@
 # .github/workflows/ci-build-publish.yml; both run this same script, so the two cannot drift.
 #
 #   ./scripts/container-smoke.sh
+#   APP_PORT=4560 ./scripts/container-smoke.sh   # when host port 4550 is taken (default 4550)
 #
 # It proves the packaged artefact starts and answers, which no JUnit suite can: the *IT suites run
 # inside the build's JVM and would still pass if the image were unbuildable. After readiness it
@@ -19,7 +20,10 @@ set -euo pipefail
 
 readonly READINESS_BUDGET_SECONDS=60
 readonly DEPENDENCY_BUDGET_SECONDS=120
-readonly BASE_URL="http://localhost:4550/unstructured-drafts"
+# The host port docker-compose.yml publishes the application on; both read APP_PORT.
+readonly APP_PORT="${APP_PORT:-4550}"
+export APP_PORT
+readonly BASE_URL="http://localhost:${APP_PORT}/unstructured-drafts"
 readonly READINESS_URL="${BASE_URL}/actuator/health/readiness"
 readonly BUSINESS_URL="${BASE_URL}/hearings/smoke"
 

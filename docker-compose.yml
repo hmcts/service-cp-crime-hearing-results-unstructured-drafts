@@ -32,7 +32,9 @@ services:
         - "archive.ubuntu.com:51.132.212.186"
         - "security.ubuntu.com:51.132.212.186"
     ports:
-      - "4550:4550"
+      # Host port: APP_PORT, default 4550 (set it when 4550 is taken). The service itself always
+      # listens on 4550 inside the container.
+      - "${APP_PORT:-4550}:4550"
     environment:
       SERVER_PORT: 4550
       UD_DATASOURCE_URL: jdbc:postgresql://db:5432/unstructured_drafts
