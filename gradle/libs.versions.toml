@@ -14,6 +14,7 @@ mapstruct = "1.6.3"
 wiremock = "3.13.2"
 testcontainers = "1.21.4"
 checkstyle = "14.5.0"
+guava = "33.8.0-jre"
 
 [libraries]
 # Read by gradle/github/checkstyle.gradle as the tool version; listed here so Dependabot updates it.
@@ -38,6 +39,8 @@ logback-core = { module = "ch.qos.logback:logback-core" }
 owasp-encoder = { module = "org.owasp.encoder:encoder", version.ref = "owasp-encoder" }
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
+# Not used directly: a constraint in build.gradle lifts the transitive Guava (see there).
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 mapstruct-processor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
