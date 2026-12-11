@@ -124,7 +124,8 @@ Local database: `localhost:55433`, database, user and password `unstructured_dra
 - British English in docs, comments and log messages.
 - Coverage thresholds in `gradle/github/test.gradle` are a ratchet: raise them, never lower them
   (CI fails a PR that lowers one).
-- Workflow actions are pinned to full commit SHAs with the tag in a comment.
+- Workflow actions use their major version tag (`@v7`), as the team agreed; actions still at 0.x
+  publish no `v0` tag, so they use their full version (`@v0.36.0`). Dependabot raises updates.
 
 ## Deployment
 GitHub Actions → ADO pipeline 460 → ACR → shared `springboot-app` Helm chart. Deployment wiring
