@@ -11,23 +11,3 @@ tasks.withType(JavaCompile).configureEach {
 tasks.withType(JavaExec).configureEach {
   javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
 }
-
-tasks.named('wrapper') {
-  delete "${projectDir}/gradlew.bat"
-}
-
-springBoot {
-  buildInfo {
-    properties {
-      name = project.name
-      version = project.version.toString()
-    }
-  }
-}
-
-apply plugin: 'idea'
-idea {
-  module {
-    excludeDirs += file('.claude')
-  }
-}

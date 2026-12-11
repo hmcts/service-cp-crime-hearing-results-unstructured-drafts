@@ -1,0 +1,29 @@
+import uk.gov.moj.cpp.authz.drools.Outcome;
+import uk.gov.moj.cpp.authz.drools.Action;
+
+global uk.gov.moj.cpp.authz.http.providers.UserAndGroupProvider userAndGroupProvider;
+
+// Authorisation rules for the unstructured drafts service (cp-auth-rules-filter, Drools).
+//
+// Action names are set by ActionHeaderFilter from the method and the path together, as
+// ActionRoute.ROUTES names them, so each action stands for specific methods on specific paths. A
+// request with no action is named "<METHOD> <path>" by the authorisation filter, no rule matches
+// and it is refused with 403 (authz.http.deny-when-no-rules). A request carrying an
+// application/vnd.* media type (which the filter would rank above CPP-ACTION) is refused by
+// ActionHeaderFilter with 415 or 406 before these rules run.
+//
+// NO RULES YET: the service serves no business endpoint, so every business request is refused.
+// Each endpoint adds its route to ActionRoute.ROUTES and its rule here in the same change. The
+// usersgroups permission each action requires must be confirmed against the usersgroups static data
+// before its rule is written. The actions and their permissions are set out in the LLD
+// ("CRA-CPR Tool Replacement – Low-Level Design", sections 3.2 and 4.9). For example:
+//
+// rule "Allow - load the day's submission state"
+// when
+//   $o: Outcome()
+//   $a: Action(name == "unstructured-drafts.get-submission")
+//   eval(userAndGroupProvider.hasPermission($a,
+//       "{\"object\":\"Send results to admin (CPR)\",\"action\":\"Access\"}"))
+// then
+//   $o.setSuccess(true);
+// end

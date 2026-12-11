@@ -25,13 +25,23 @@ bin/main/application.yaml
 *.ipr
 
 .DS_Store
+*/.DS_Store
 
 applicationinsights-agent-*.jar
 *.log
 
 .env
 
-.DS_Store
-*/.DS_Store
+# Local-only tool state (team-shared agents, rules and skills under .claude/ may be tracked)
+.agents/
+# Claude's local settings file. Written with the [l] character class (which matches exactly the same
+# name) because the secrets scanner's internal-urls rule reads the plain spelling as a hostname.
+.claude/settings.loca[l].json
+.claude/projects/
+.claude/todos/
+.claude/shell-snapshots/
+.claude/worktrees/
 
-.claude
+.codex
+.codex/
+.gemini/

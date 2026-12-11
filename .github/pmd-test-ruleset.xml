@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Custom Test Ruleset"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0
+         https://pmd.github.io/pmd-7.17.0/pmd-7.17.0.xsd">
+
+    <description>
+        src/test ruleset. Same base as .github/pmd-ruleset.xml (main), with a small number of
+        additional exclusions for rules that are either inapplicable to test code or produce
+        false positives against this project's test naming convention
+        ({action}_{scenario}_should_{expectation}, see CLAUDE.md). Real findings should still be
+        fixed, not excluded here.
+    </description>
+
+    <rule ref="category/java/codestyle.xml/MethodNamingConventions">
+        <properties>
+            <!-- This regex allows underscores in JUnit 5 test method names -->
+            <property name="junit5TestPattern" value="^[a-z][a-zA-Z0-9_]*$"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/bestpractices.xml">
+        <exclude name="GuardLogStatement"/>
+        <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
+        <exclude name="UnitTestContainsTooManyAsserts"/>
+        <exclude name="PreserveStackTrace"/>
+        <exclude name="ImplicitFunctionalInterface"/>
+        <!-- PMD's heuristic for "an assertion was made" recognises only JUnit/Hamcrest-style
+             assert calls; it does not recognise AssertJ's assertThat(...).isX() chains or
+             MockMvc's andExpect(...) chains, both used throughout this suite. -->
+        <exclude name="UnitTestShouldIncludeAssert"/>
+    </rule>
+    <rule ref="category/java/codestyle.xml">
+        <exclude name="AtLeastOneConstructor"/>
+        <exclude name="CallSuperInConstructor"/>
+        <exclude name="LongVariable"/>
+        <exclude name="ShortVariable"/>
+        <exclude name="TooManyStaticImports"/>
+        <!-- Requiring every local variable/parameter to be declared final adds heavy noise in
+             short-lived test methods; the main ruleset still enforces it for production code. -->
+        <exclude name="LocalVariableCouldBeFinal"/>
+        <exclude name="MethodArgumentCouldBeFinal"/>
+        <!-- Package-private test classes/methods (no access modifier) are the idiomatic JUnit 5
+             style; requiring a comment justifying default access on each adds no value. -->
+        <exclude name="CommentDefaultAccessModifier"/>
+        <!-- Guard-and-return helpers in tests read better with an early return; the rule is still
+             enforced on main sources. -->
+        <exclude name="OnlyOneReturn"/>
+    </rule>
+    <rule ref="category/java/errorprone.xml">
+        <exclude name="InvalidLogMessageFormat"/>
+        <!-- Test fixture literals are deliberately repeated inline at each point of use for
+             readability, rather than hoisted into shared constants. -->
+        <exclude name="AvoidDuplicateLiterals"/>
+    </rule>
+    <rule ref="category/java/performance.xml"/>
+    <rule ref="category/java/security.xml"/>
+</ruleset>

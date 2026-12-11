@@ -1,0 +1,11 @@
+// Postgres with Flyway migrations and JPA (the LLD maps jsonb and uuid[] columns with
+// @JdbcTypeCode). Tests run against a real Postgres through Testcontainers.
+dependencies {
+  implementation libs.spring.boot.starter.data.jpa
+  implementation libs.spring.boot.starter.flyway
+  implementation libs.flyway.database.postgresql
+  runtimeOnly libs.postgresql
+  testImplementation libs.spring.boot.testcontainers
+  testImplementation libs.testcontainers.postgresql
+  testImplementation libs.testcontainers.junit.jupiter
+}

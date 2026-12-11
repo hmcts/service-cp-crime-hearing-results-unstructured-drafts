@@ -1,13 +1,65 @@
 spring:
   application:
-    name: service-UPDATE-TO-BE-NAME-OF-SERVICE
+    name: service-cp-crime-hearing-results-unstructured-drafts
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+
+  # Postgres database, user and schema `unstructured_drafts` (LLD section 9). Because the schema has
+  # the user's name, Postgres's default search_path ("$user", public) puts every connection in it.
+  # The defaults match the `db` service in docker-compose.yml and are for local development only;
+  # deployed environments set UD_DATASOURCE_URL, _USERNAME and _PASSWORD.
+  datasource:
+    url: ${UD_DATASOURCE_URL:jdbc:postgresql://localhost:55433/unstructured_drafts}
+    username: ${UD_DATASOURCE_USERNAME:unstructured_drafts}
+    password: ${UD_DATASOURCE_PASSWORD:unstructured_drafts}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: unstructured-drafts-hikari
+      maximum-pool-size: ${UD_DB_POOL_SIZE:10}
+      minimum-idle: ${UD_DB_MIN_IDLE:2}
+      connection-timeout: ${UD_DB_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${UD_DB_IDLE_TIMEOUT:600000}
+      max-lifetime: ${UD_DB_MAX_LIFETIME:1800000}
+      keepalive-time: ${UD_DB_KEEPALIVE_TIME:300000}
+      validation-timeout: ${UD_DB_VALIDATION_TIMEOUT:5000}
+      auto-commit: false
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema; Hibernate only checks its entities against it
+      ddl-auto: validate
+    properties:
+      hibernate.default_schema: unstructured_drafts
+      hibernate.jdbc.time_zone: UTC
+      hibernate.connection.provider_disables_autocommit: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # The service owns one schema; Flyway creates it and keeps its history table there
+    schemas: unstructured_drafts
+    default-schema: unstructured_drafts
+    create-schemas: true
 
 server:
-  port: ${SERVER_PORT:8082}
-
-azure:
-  application-insights:
-    instrumentation-key: ${rpe.AppInsightsInstrumentationKey:00000000-0000-0000-0000-000000000000}
+  port: ${SERVER_PORT:4550}
+  servlet:
+    # The context path the API contract (api-cp-crime-hearing-results-unstructured-drafts) is
+    # relative to
+    context-path: ${SERVER_SERVLET_CONTEXT_PATH:/unstructured-drafts}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  error:
+    include-stacktrace: never
+    include-message: never
+  compression:
+    enabled: true
+    min-response-size: 2KB
+    mime-types: "application/json"
 
 management:
   endpoints:
@@ -19,7 +71,72 @@ management:
     health:
       probes:
         enabled: true   # enables liveness / readiness groups
+  health:
+    jms:
+      # cp-audit-filter-springboot always creates its Artemis connection factory (only the filter
+      # itself is behind audit.http.enabled), and Spring Boot then registers a JMS health
+      # contributor for it. Without a reachable broker that contributor blocks for ~2 minutes of
+      # reconnect attempts and reports DOWN, which would hold readiness DOWN. The audit broker is
+      # not a readiness dependency: the filter logs a failed publish and the request completes.
+      enabled: false
+  metrics:
+    tags:
+      service: service-cp-crime-hearing-results-unstructured-drafts
+      cluster: ${CLUSTER_NAME:local}
+      region: ${REGION:local}
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLER_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_TRACES_URL:http://localhost:4318/traces}
+    metrics:
+      export:
+        enabled: ${OTEL_METRICS_ENABLED:false}
+        url: ${OTEL_METRICS_URL:http://localhost:4318/metrics}
+
+# Authorisation (cp-auth-rules-filter): every request outside the excluded prefixes needs the
+# CJSCPPUID header set by the IDAM gateway (401 without it), and is admitted only by a rule under
+# acl/ for the action ActionHeaderFilter names (403 otherwise).
+authz:
+  http:
+    enabled: ${AUTHZ_ENABLED:true}
+    identity-url-template: ${CP_BASE_URL:http://localhost:8080}/usersgroups-query-api/query/api/rest/usersgroups/users/logged-in-user/permissions
+    user-id-header: "CJSCPPUID"
+    action-header: "CPP-ACTION"
+    accept-header: "application/vnd.usersgroups.get-logged-in-user-permissions+json"
+    drools-classpath-pattern: "classpath:/acl/**/*.drl"
+    reload-on-each-request: false
+    action-required: false
+    deny-when-no-rules: true
+    exclude-path-prefixes:
+      - "/actuator"
+      - "/error"
+
+# Audit (cp-audit-filter-springboot): each request and response is published to the Common Platform
+# audit topic (jms.topic.auditing.event) on the Artemis broker. Off unless AUDIT_ENABLED=true; a
+# deployed environment that enables it must also supply the broker settings below. The broker
+# password comes from Key Vault, never from a default here.
+audit:
+  http:
+    enabled: ${AUDIT_ENABLED:false}
+    # The OpenAPI document the filter reads path parameter names from, found anywhere on the
+    # classpath. It is the API contract artefact's openapi/openapi-spec.yml, so audit cannot be
+    # enabled until that artefact is an apiSpec dependency (the context fails to start without it).
+    openapi-rest-spec: ${AUDIT_OPENAPI_REST_SPEC:openapi-spec.yml}
+
+cp:
+  audit:
+    hosts: ${AUDIT_ARTEMIS_HOSTS:localhost}
+    port: ${AUDIT_ARTEMIS_PORT:61616}
+    user: ${AUDIT_ARTEMIS_USER:}
+    password: ${AUDIT_ARTEMIS_PASSWORD:}
+    ssl-enabled: ${AUDIT_ARTEMIS_SSL_ENABLED:false}
+    verify-host: ${AUDIT_ARTEMIS_VERIFY_HOST:false}
+    # No truststore/keystore defaults: the library treats any non-null value as "provided". Set
+    # CP_AUDIT_TRUSTSTORE / CP_AUDIT_TRUSTSTORE_PASSWORD in an environment that needs them.
 
 logging:
   level:
     root: INFO
+  config: classpath:logback.xml

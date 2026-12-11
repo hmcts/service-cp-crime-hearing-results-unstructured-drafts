@@ -1,0 +1,137 @@
+# service-cp-crime-hearing-results-unstructured-drafts
+
+Unstructured drafts for magistrates' hearing results (CRA-216, "CPR tool replacement –
+Magistrates"). Legal advisers type free-text results per offence and application for one hearing
+sitting day, save them as a draft, and send them to the courthouse admin inbox as numbered
+versions. The only caller is the hearing UI, through the IDAM gateway.
+
+**Current state: service foundation only.** Build, security, audit, observability, CI/CD and the
+Postgres schema (Flyway, no tables yet) are in place; no business endpoint exists yet.
+
+## Programme
+Crime Common Platform (CPP) — Modern by Default (MbD). Code owners: `@hmcts/cp-court-hearing`.
+Jira: CRA-216 (programme), CRA-451 (API contract).
+
+## Key Documentation
+| Document | Where |
+|---|---|
+| **Design (authoritative)** | Confluence: "CRA-CPR Tool Replacement – Low-Level Design" (LLD). Data model (section 2), API (3), workflows (4), non-functional (8), infrastructure (9). Link it, do not copy it into this repo |
+| REST contract | `hmcts/api-cp-crime-hearing-results-unstructured-drafts`, `src/main/resources/openapi/openapi-spec.yml` — the source of truth for paths, payloads and error codes |
+
+## Stack
+- Spring Boot 4.2, Java 25 toolchain, **Gradle (wrapper) — never Maven**
+- Package: `uk.gov.hmcts.cp.unstructureddrafts`
+- Context path `/unstructured-drafts`; port 4550
+- Auth: `cp-auth-rules-filter` (Drools rules under `src/main/resources/acl/*.drl`) plus
+  `ActionHeaderFilter`, which sets `CPP-ACTION` from `ActionRoute.ROUTES`; `CJSCPPUID` is required
+  on every business request
+- Database: PostgreSQL 17 + Flyway + Spring Data JPA (`ddl-auto: validate`). Database, user and
+  schema are all `unstructured_drafts`; local compose `db` on `localhost:55433`
+- Audit: `cp-audit-filter-springboot` (Artemis), off unless `AUDIT_ENABLED=true`; it cannot be
+  enabled until the API contract artefact (its OpenAPI document) is on the classpath
+- Planned per the LLD, not added yet: `cp-task-manager` (background tasks and outbox) and the Azure
+  SDK for Service Bus with managed identity
+- Observability: actuator (health probes, info, prometheus), OpenTelemetry, JSON logging
+  (logstash encoder), Application Insights agent config in `lib/applicationinsights.json`
+- Tests: JUnit 5, AssertJ, MockMvc, WireMock (`docker/wiremock` stubs the CP context APIs),
+  Testcontainers Postgres 17 — every `@SpringBootTest` must `@Import(PostgresTestConfiguration.class)`
+- Provenance: created from `hmcts/service-hmcts-crime-springboot-template`, aligned with the
+  reference service `hmcts/service-cp-crime-hearing-bulk-resulting`. **Never scaffold from
+  scratch or with Spring Initializr** — estate conventions come from the template.
+
+## Layout
+| Path | What |
+|---|---|
+| `build.gradle`, `settings.gradle`, `gradle.properties` | Build entry; `projectVersion` feeds non-release artefact versions |
+| `gradle/libs.versions.toml` | **All** dependency and plugin versions (Dependabot reads it) |
+| `gradle/dependencies/*.gradle` | Shared dependency sets (java-core, spring-core, spring-db) |
+| `gradle/github/*.gradle` | Toolchain, repositories/publishing, PMD, Checkstyle, tests + coverage gate, jar |
+| `gradle/apispec-validation.gradle` | `validateApiSpecVersions` (release gate) |
+| `config/checkstyle/` | Google checks + test-only suppressions |
+| `.github/pmd-ruleset.xml`, `.github/pmd-test-ruleset.xml` | PMD rules for main and test |
+| `src/main/resources/acl/` | Authorisation rules |
+| `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
+| `Dockerfile` | The one image definition, used by local compose, the GitHub image build and ADO. Do not add a second (test-only) Dockerfile unless the local stack needs something that must never ship |
+| `docker/`, `docker-compose.yml`, `scripts/container-smoke.sh` | Entrypoint and WireMock stubs, local stack (`db`, `wiremock`, `app`), smoke gate |
+
+## Contract Rule
+The REST contract is owned by `hmcts/api-cp-crime-hearing-results-unstructured-drafts`
+(generated interfaces `uk.gov.hmcts.cp.unstructureddrafts.openapi.api` / `.model`). Once it has a
+release, add it to `gradle/libs.versions.toml` and to `build.gradle` as `apiSpec`, and **implement
+the generated interfaces** — never hand-write a controller signature or model the contract
+defines. Contract changes are made in the api repo first, released, then picked up here. Release
+builds reject draft `X.Y.Z-<sha>` api versions.
+
+## Database Rules
+- Flyway owns the schema. Never change a migration once it is on `main`; add a new one.
+- The data model is the LLD's (section 2): `submission` (one row per draft or version; `content`
+  jsonb, `hearing_ids` uuid[]) and `submission_email`. Keep its database rules: partial unique
+  index for one DRAFT per `submission_id`; unique (`submission_id`, `number`) and (`hearing_id`,
+  `hearing_day`, `number`); the DRAFT/SUBMITTED number check; a trigger refusing updates to
+  SUBMITTED rows; a GIN index on `hearing_ids` queried with `@>`.
+- Map jsonb with `@JdbcTypeCode(SqlTypes.JSON)` and uuid[] with `@JdbcTypeCode(SqlTypes.ARRAY)`;
+  the send-status query is native SQL. Link the two tables by plain columns, not a JPA relationship.
+- The outbox and task tables belong to cp-task-manager, not to these migrations.
+- Store users by user ID only; never names or email addresses.
+
+## Adding an endpoint (checklist)
+1. Implement the generated interface method.
+2. Add its `ActionRoute` (methods + whole-path pattern + action name) to `ActionRoute.ROUTES`.
+3. Add the Drools rule admitting that action to `src/main/resources/acl/`, with the usersgroups
+   permission confirmed against usersgroups static data.
+4. Unit tests plus an `*IT` through the real filter chain (401 / 403 / admitted), importing
+   `PostgresTestConfiguration`.
+5. When the first endpoint lands, replace the 403 check in `scripts/container-smoke.sh` with an
+   authorised read.
+
+## Security Rules
+- Never commit internal hostnames, keys, connection strings, tokens, credentials, people's names
+  or email addresses, personal data or production hearing data. Test fixtures are synthetic.
+- Environment-specific values are environment-variable placeholders; secrets come from Azure Key
+  Vault via the CSI driver with workload identity.
+- Do not add a vendor (`application/vnd.*`) media type to any endpoint: `ActionHeaderFilter`
+  refuses them so callers cannot pick the authorisation action.
+
+## Build & Test
+```bash
+./gradlew build                    # compile (-Werror) + tests + PMD + Checkstyle + coverage gate
+./gradlew jacocoTestReport check   # what CI runs
+./gradlew test                     # unit and *IT tests
+./gradlew pmdMain pmdTest          # PMD alone
+./gradlew checkstyleMain checkstyleTest
+./scripts/container-smoke.sh       # image builds, becomes ready, refuses unadmitted requests
+./gradlew bootRun                  # run locally (start `docker compose up -d db wiremock` first)
+```
+
+Docker must be running for the tests (Testcontainers). There is one compose file, at the repo
+root. Full local stack:
+```bash
+docker compose down --volumes      # also wipes the local database
+./gradlew clean build
+docker compose build app
+docker compose up -d
+curl http://localhost:4550/unstructured-drafts/actuator/health/readiness
+```
+Local database: `localhost:55433`, database, user and password `unstructured_drafts`, schema
+`unstructured_drafts`. Change the schema only through a new Flyway migration, never by hand.
+
+## Conventions
+- Conventional Commits. Branches: `feat/…`, `fix/…`, `chore/…`, or `team/**` for shared team
+  branches (they get their own artefact versions).
+- Test method names: `{action}_{scenario}_should_{expectation}` (underscores allowed in tests only).
+- Imports: Google style (static group first, then one ASCII-sorted group); no wildcard imports.
+- `final` parameters and locals in main code (PMD); constructor injection.
+- British English in docs, comments and log messages.
+- Coverage thresholds in `gradle/github/test.gradle` are a ratchet: raise them, never lower them
+  (CI fails a PR that lowers one).
+- Workflow actions use their major version tag (`@v7`), as the team agreed; actions still at 0.x
+  publish no `v0` tag, so they use their full version (`@v0.36.0`). Dependabot raises updates.
+
+## Deployment
+GitHub Actions → ADO pipeline 460 → ACR → shared `springboot-app` Helm chart. Deployment wiring
+(Helm values, identity, network policy) lives in the infrastructure repos, not here. Pushes to
+`main` trigger a deploy, so never merge a change that needs configuration the environments do not
+have yet. The service needs its database at start-up: the `unstructured_drafts` database and user
+and the `UD_DATASOURCE_*` settings must exist in an environment before this service deploys there.
+The LLD expects managed identity (no database password) when deployed; that needs the Azure
+passwordless JDBC support, not yet added.
