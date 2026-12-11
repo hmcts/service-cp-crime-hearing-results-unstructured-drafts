@@ -1,0 +1,59 @@
+{
+    "name": "main-branch-protection",
+    "target": "branch",
+    "enforcement": "active",
+    "conditions": {
+        "ref_name": {
+            "exclude": [],
+            "include": [
+                "~DEFAULT_BRANCH"
+            ]
+        }
+    },
+    "rules": [
+        {
+            "type": "deletion"
+        },
+        {
+            "type": "non_fast_forward"
+        },
+        {
+            "type": "required_status_checks",
+            "parameters": {
+                "strict_required_status_checks_policy": true,
+                "do_not_enforce_on_create": false,
+                "required_status_checks": [
+                    {
+                        "context": "Analyze (java)",
+                        "integration_id": 15368
+                    },
+                    {
+                        "context": "pmd-analysis",
+                        "integration_id": 15368
+                    },
+                    {
+                        "context": "CodeQL",
+                        "integration_id": 57789
+                    },
+                    {
+                        "context": "ci-draft / Build",
+                        "integration_id": 15368
+                    },
+                    {
+                        "context": "ci-draft / Artefact-Version",
+                        "integration_id": 15368
+                    },
+                    {
+                        "context": "ci-draft / Test",
+                        "integration_id": 15368
+                    },
+                    {
+                        "context": "ci-draft / Container-Smoke",
+                        "integration_id": 15368
+                    }
+                ]
+            }
+        }
+    ],
+    "bypass_actors": []
+}

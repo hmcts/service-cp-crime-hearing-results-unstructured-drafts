@@ -49,6 +49,7 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
 | `gradle/apispec-validation.gradle` | `validateApiSpecVersions` (release gate) |
 | `config/checkstyle/` | Google checks + test-only suppressions |
 | `.github/pmd-ruleset.xml`, `.github/pmd-test-ruleset.xml` | PMD rules for main and test |
+| `.github/rulesets/*.json` | Record of the live `main` rulesets (GitHub does not read them): `main-review` (1 approval, bypassable when merging a PR) and `main-branch-protection` (required checks, up to date, no bypass). After editing one, apply it with `gh api -X PUT repos/<repo>/rulesets/<id> --input <file>` |
 | `src/main/resources/acl/` | Authorisation rules |
 | `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
 | `Dockerfile` | The one image definition, used by local compose, the GitHub image build and ADO. Do not add a second (test-only) Dockerfile unless the local stack needs something that must never ship |
