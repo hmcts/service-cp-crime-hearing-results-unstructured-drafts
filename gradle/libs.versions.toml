@@ -1,4 +1,7 @@
 [versions]
+# REST contract from hmcts/api-cp-crime-hearing-results-unstructured-drafts (CRA-451)
+api-unstructureddrafts = "0.0.1"
+swagger-annotations = "2.2.48"
 spring-boot = "4.2.0"
 spring-dependency-management = "1.1.7"
 ben-manes-versions = "0.67.0"
@@ -17,6 +20,8 @@ checkstyle = "14.5.0"
 guava = "33.8.0-jre"
 
 [libraries]
+swagger-annotations = { module = "io.swagger.core.v3:swagger-annotations", version.ref = "swagger-annotations" }
+api-unstructureddrafts = { module = "uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts", version.ref = "api-unstructureddrafts" }
 # Read by gradle/github/checkstyle.gradle as the tool version; listed here so Dependabot updates it.
 checkstyle = { module = "com.puppycrawl.tools:checkstyle", version.ref = "checkstyle" }
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }

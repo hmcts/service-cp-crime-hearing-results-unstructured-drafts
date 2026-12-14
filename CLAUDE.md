@@ -5,8 +5,9 @@ Magistrates"). Legal advisers type free-text results per offence and application
 sitting day, save them as a draft, and send them to the courthouse admin inbox as numbered
 versions. The only caller is the hearing UI, through the IDAM gateway.
 
-**Current state: service foundation only.** Build, security, audit, observability, CI/CD and the
-Postgres schema (Flyway, no tables yet) are in place; no business endpoint exists yet.
+**Current state: service foundation plus the API contract.** Build, security, audit, observability,
+CI/CD, the Postgres schema (Flyway, no tables yet) and the API contract 0.0.1 (generated interfaces,
+not implemented) are in place; no business endpoint exists yet.
 
 ## Programme
 Crime Common Platform (CPP) — Modern by Default (MbD). Code owners: `@hmcts/cp-court-hearing`.
@@ -17,6 +18,7 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
 |---|---|
 | **Design (authoritative)** | Confluence: "CRA-CPR Tool Replacement – Low-Level Design" (LLD). Data model (section 2), API (3), workflows (4), non-functional (8), infrastructure (9). Link it, do not copy it into this repo |
 | REST contract | `hmcts/api-cp-crime-hearing-results-unstructured-drafts`, `src/main/resources/openapi/openapi-spec.yml` — the source of truth for paths, payloads and error codes |
+| How this service consumes the contract | `docs/api-contract.md`: imported version, operations with their LLD actions and permissions, build notes, upgrade steps |
 
 ## Stack
 - Spring Boot 4.2, Java 25 toolchain, **Gradle (wrapper) — never Maven**
@@ -27,8 +29,11 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
   on every business request
 - Database: PostgreSQL 17 + Flyway + Spring Data JPA (`ddl-auto: validate`). Database, user and
   schema are all `unstructured_drafts`; local compose `db` on `localhost:55433`
-- Audit: `cp-audit-filter-springboot` (Artemis), off unless `AUDIT_ENABLED=true`; it cannot be
-  enabled until the API contract artefact (its OpenAPI document) is on the classpath
+- API contract: `uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts` 0.0.1 as
+  `apiSpec` (see Contract Rule)
+- Audit: `cp-audit-filter-springboot` (Artemis), off unless `AUDIT_ENABLED=true`; it reads the
+  contract's `openapi/openapi-spec.yml` from the classpath. Enabling it in an environment also needs
+  the `AUDIT_ARTEMIS_*` broker settings
 - Planned per the LLD, not added yet: `cp-task-manager` (background tasks and outbox) and the Azure
   SDK for Service Bus with managed identity
 - Observability: actuator (health probes, info, prometheus), OpenTelemetry, JSON logging
@@ -52,16 +57,23 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
 | `.github/rulesets/*.json` | Record of the live `main` rulesets (GitHub does not read them): `main-review` (1 approval, bypassable when merging a PR) and `main-branch-protection` (required checks, up to date, no bypass). After editing one, apply it with `gh api -X PUT repos/<repo>/rulesets/<id> --input <file>` |
 | `src/main/resources/acl/` | Authorisation rules |
 | `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
+| `docs/api-contract.md` | The imported API contract: version, operations with LLD actions and permissions, upgrade steps |
 | `Dockerfile` | The one image definition, used by local compose, the GitHub image build and ADO. Do not add a second (test-only) Dockerfile unless the local stack needs something that must never ship |
 | `docker/`, `docker-compose.yml`, `scripts/container-smoke.sh` | Entrypoint and WireMock stubs, local stack (`db`, `wiremock`, `app`), smoke gate |
 
 ## Contract Rule
-The REST contract is owned by `hmcts/api-cp-crime-hearing-results-unstructured-drafts`
-(generated interfaces `uk.gov.hmcts.cp.unstructureddrafts.openapi.api` / `.model`). Once it has a
-release, add it to `gradle/libs.versions.toml` and to `build.gradle` as `apiSpec`, and **implement
-the generated interfaces** — never hand-write a controller signature or model the contract
-defines. Contract changes are made in the api repo first, released, then picked up here. Release
-builds reject draft `X.Y.Z-<sha>` api versions.
+The REST contract is owned by `hmcts/api-cp-crime-hearing-results-unstructured-drafts` and
+imported as `apiSpec libs.api.unstructureddrafts` (version `api-unstructureddrafts` in
+`gradle/libs.versions.toml`, currently 0.0.1). Generated interfaces `SubmissionApi`, `VersionsApi`
+and `SendStatusApi` in `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`, models in `.model`.
+- **Implement the generated interfaces** — never hand-write a controller signature or model the
+  contract defines.
+- Contract changes are made in the api repo first, released, then picked up here by bumping the
+  version. Release builds reject draft `X.Y.Z-<sha>` api versions (`validateApiSpecVersions`).
+- `ApiContractTest` pins the nine operations (LLD 3.2). When a contract change moves one, update the
+  test, `ActionRoute.ROUTES` and the Drools rule together.
+- Keep the 0.0.1 build workarounds in `build.gradle` (generator excluded, Swagger annotations
+  `compileOnly`) until a contract release fixes them; see `docs/api-contract.md`.
 
 ## Database Rules
 - Flyway owns the schema. Never change a migration once it is on `main`; add a new one.
@@ -76,7 +88,8 @@ builds reject draft `X.Y.Z-<sha>` api versions.
 - Store users by user ID only; never names or email addresses.
 
 ## Adding an endpoint (checklist)
-1. Implement the generated interface method.
+1. Implement the generated interface method (operations, actions and permissions in
+   `docs/api-contract.md`).
 2. Add its `ActionRoute` (methods + whole-path pattern + action name) to `ActionRoute.ROUTES`.
 3. Add the Drools rule admitting that action to `src/main/resources/acl/`, with the usersgroups
    permission confirmed against usersgroups static data.
