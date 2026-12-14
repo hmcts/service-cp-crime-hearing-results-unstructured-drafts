@@ -50,9 +50,9 @@ PostgreSQL 17 with Flyway. The database, its user and the service's schema are a
 because the schema has the user's name, Postgres's default `search_path` puts every connection in
 it. Hibernate validates entities against the schema and never changes it.
 
-Migrations live in `src/main/resources/db/migration`. `V1__init_schema.sql` sets up the schema
-only; the `submission` and `submission_email` tables from the LLD's data model come in later
-migrations.
+Migrations live in `src/main/resources/db/migration`. `V1000__init_schema.sql` sets up the schema;
+`V1001__submission.sql` and `V1002__submission_email.sql` add the tables of the LLD's data model
+(section 2).
 
 Locally, `docker compose up -d db` starts Postgres on `localhost:55433`:
 

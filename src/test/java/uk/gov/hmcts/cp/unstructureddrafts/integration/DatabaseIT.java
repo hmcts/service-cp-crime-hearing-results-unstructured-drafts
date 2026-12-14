@@ -40,7 +40,7 @@ class DatabaseIT {
     @Test
     void flyway_should_record_the_migrations_in_the_service_schema() {
         final Boolean firstMigrationApplied = jdbcClient
-                .sql("SELECT success FROM unstructured_drafts.flyway_schema_history WHERE version = '1'")
+                .sql("SELECT success FROM unstructured_drafts.flyway_schema_history WHERE version = '1000'")
                 .query(Boolean.class).single();
 
         assertThat(firstMigrationApplied).isTrue();
