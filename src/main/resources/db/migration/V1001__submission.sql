@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS submission (
     based_on_id     UUID,
     row_version     INTEGER     NOT NULL DEFAULT 0,
     priority        submission_priority_enum,
-    announced_time  TIMESTAMPTZ,
+    announced_time  VARCHAR(20),
     content         JSONB       NOT NULL,
     hearing_ids     UUID[]      NOT NULL,
     court_centre_id UUID        NOT NULL,
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS submission (
 
     CONSTRAINT pk_submission PRIMARY KEY (id),
     CONSTRAINT uq_sub_submission_id_number UNIQUE (submission_id, number),
-    CONSTRAINT uq_sub_hearing_day_number UNIQUE (submission_id, hearing_id, hearing_day, number),
+    CONSTRAINT uq_sub_hearing_day_number UNIQUE (hearing_id, hearing_day, number),
     CONSTRAINT fk_sub_based_on FOREIGN KEY (based_on_id) REFERENCES submission (id),
 
     CONSTRAINT chk_sub_number_positive CHECK (number IS NULL OR number >= 1),
