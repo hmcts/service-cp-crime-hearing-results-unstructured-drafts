@@ -1,0 +1,83 @@
+# API contract (CRA-451)
+
+The REST contract for this service is owned by
+[hmcts/api-cp-crime-hearing-results-unstructured-drafts](https://github.com/hmcts/api-cp-crime-hearing-results-unstructured-drafts)
+(OpenAPI 3.1, `src/main/resources/openapi/openapi-spec.yml`). That repository is the source of truth
+for paths, parameters, payloads and error codes; this page records how the service consumes it.
+The design behind it is the Low-Level Design ("CRA-CPR Tool Replacement – Low-Level Design"),
+sections 3 (API) and 4.9 (access).
+
+## What is imported
+
+| | |
+|---|---|
+| Artefact | `uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts` |
+| Version | `0.0.1` (tag `v0.0.1`), set in `gradle/libs.versions.toml` as `api-unstructureddrafts` |
+| Where from | the HMCTS Azure Artifacts feed `hmcts-lib` (already a build repository); also GitHub Packages |
+| Gradle | `apiSpec libs.api.unstructureddrafts` in `build.gradle`; `implementation` extends `apiSpec` |
+| Interfaces | `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`: `SubmissionApi`, `VersionsApi`, `SendStatusApi` |
+| Models | `uk.gov.hmcts.cp.unstructureddrafts.openapi.model` (Lombok builders, `NON_NULL` JSON) |
+| OpenAPI document | `openapi/openapi-spec.yml` inside the jar; the audit filter finds it on the classpath |
+
+The interfaces are generated with `interfaceOnly`: each method has a default body and nothing
+implements them yet, so importing the contract adds **no live endpoint**. Every business request
+is still refused with 403 until its endpoint, `ActionRoute` and Drools rule land together.
+
+## Operations
+
+All paths are under the context path `/unstructured-drafts`. Action names and permissions are the
+LLD's (sections 3.2 and 4.9); the permission must be confirmed against usersgroups static data
+before each rule is written.
+
+| Operation (interface method) | Method and path | LLD action | Permission |
+|---|---|---|---|
+| `SubmissionApi.getSubmission` | `GET /hearings/{hearingId}/{hearingDay}/submission` | `unstructured-drafts.get-submission` | "Send results to admin (CPR)" |
+| `SubmissionApi.saveDraft` | `PUT /hearings/{hearingId}/{hearingDay}/submission/draft` | `unstructured-drafts.save-draft` | "Send results to admin (CPR)" |
+| `SubmissionApi.discardDraftChanges` | `DELETE /hearings/{hearingId}/{hearingDay}/submission/draft/changes` | `unstructured-drafts.discard-draft-changes` | "Send results to admin (CPR)" |
+| `SubmissionApi.getSubmissionById` | `GET /submissions/{submissionId}` | `unstructured-drafts.get-submission-by-id` | "Send results to admin (CPR)" |
+| `VersionsApi.submitVersion` | `POST /hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.submit-version` | "Send results to admin (CPR)" |
+| `VersionsApi.getVersions` | `GET /hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.get-versions` | "Send results to admin (CPR)" |
+| `VersionsApi.getVersion` | `GET /hearings/{hearingId}/{hearingDay}/submission/versions/{version}` | `unstructured-drafts.get-version` | "Send results to admin (CPR)" |
+| `SendStatusApi.getHearingSendStatus` | `GET /hearings/{hearingId}/{hearingDay}/send-status` | `unstructured-drafts.get-hearing-send-status` | any identified user |
+| `SendStatusApi.getCourtListSendStatus` | `GET /send-status?courtCentreId=&date=&roomId=` | `unstructured-drafts.get-court-list-send-status` | any identified user |
+
+The LLD writes the version path parameter as `{n}`; the contract names it `{version}`.
+
+Headers in the contract: `CJSCPPUID` (required; the user, set by the IDAM gateway) and the optional
+`CPPCLIENTCORRELATIONID` on every operation, and `If-Match` (required, `428` when missing) on
+`saveDraft`, `discardDraftChanges` and `submitVersion`. Responses are `application/json`, with
+`application/problem+json` for some errors; the contract declares no vendor media type, which
+`ActionHeaderFilter` would refuse.
+
+## What checks the import
+
+- `ApiContractTest` pins the operations above against the generated interfaces. A contract version
+  that adds, removes or moves an operation fails it, so the change is reviewed together with the
+  matching `ActionRoute` and rule. It also checks the OpenAPI document is on the classpath and that
+  no operation produces a vendor media type.
+- `AuditConfigurationIT` starts the application with audit enabled against the real document (the
+  audit filter loads its 8 paths); the application would not start without it.
+- `./gradlew validateApiSpecVersions` (run by the release workflow) refuses a draft `X.Y.Z-<sha>`
+  contract version in a release build.
+
+## Build notes for 0.0.1
+
+- The contract's POM lists `org.openapitools:openapi-generator-core` as a runtime dependency. It is
+  only needed to generate the contract, so `build.gradle` excludes it.
+- The generated interfaces carry Swagger annotations whose library the POM lists as runtime-only.
+  `build.gradle` adds `io.swagger.core.v3:swagger-annotations` as `compileOnly` (same version as the
+  runtime classpath resolves), otherwise javac warns and `-Werror` fails the build.
+- The contract jar also contains a `logback.xml`. The service's own `logback.xml` is first on the
+  classpath and wins; Logback logs a warning that the resource occurs twice.
+
+These three are better fixed in the contract repository (generator and parser as build-only
+dependencies, Swagger annotations as an API dependency, no `logback.xml` in the jar); remove the
+workarounds here once a release does so.
+
+## Moving to a new contract version
+
+1. Make the change in the contract repository, review and release it (`vX.Y.Z`).
+2. Set `api-unstructureddrafts` in `gradle/libs.versions.toml` to the new version. A draft
+   `X.Y.Z-<sha>` version can be tried on a branch, but must not be merged for a release.
+3. Run `./gradlew build`. Update `ApiContractTest`, `ActionRoute.ROUTES` and the rules in
+   `src/main/resources/acl/` together for any operation that changed.

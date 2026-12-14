@@ -5,14 +5,16 @@ Magistrates"). Magistrates' legal advisers type free-text results per offence an
 one hearing sitting day, save them as a draft, and send them to the courthouse admin inbox as
 numbered versions.
 
-> **Status: service foundation only.** The repository has the HMCTS Spring Boot build, security,
-> audit, observability and CI/CD baseline. No business endpoint is implemented yet; every business
-> request is refused until its endpoint, route and authorisation rule land together.
+> **Status: service foundation plus the API contract.** The repository has the HMCTS Spring Boot
+> build, security, audit, observability and CI/CD baseline, and imports API contract 0.0.1. No
+> business endpoint is implemented yet; every business request is refused until its endpoint, route
+> and authorisation rule land together.
 
 The REST contract lives in
 [api-cp-crime-hearing-results-unstructured-drafts](https://github.com/hmcts/api-cp-crime-hearing-results-unstructured-drafts).
-Once it is released, this service consumes it through the `apiSpec` Gradle configuration and
-implements the generated interfaces (`uk.gov.hmcts.cp.unstructureddrafts.openapi.api`).
+This service consumes release 0.0.1 through the `apiSpec` Gradle configuration and will implement
+its generated interfaces (`uk.gov.hmcts.cp.unstructureddrafts.openapi.api`). See
+[docs/api-contract.md](docs/api-contract.md) for the operations and how to move to a new version.
 
 ## Endpoints
 
@@ -24,7 +26,8 @@ The context path is `/unstructured-drafts`; the port is `4550`.
 | GET | `/actuator/info` | Build and git information |
 | GET | `/actuator/prometheus` | Metrics |
 
-The business endpoints are defined by the API contract and are not built yet.
+The business endpoints are defined by the API contract (nine operations, listed in
+[docs/api-contract.md](docs/api-contract.md)) and are not built yet.
 
 ## Security and audit
 
@@ -36,9 +39,9 @@ The business endpoints are defined by the API contract and are not built yet.
   (415/406), so a caller can never choose the action. With no routes and no rules yet, every
   business request is refused with 403.
 - **Audit**: `cp-audit-filter-springboot` publishes each request and response to the Common
-  Platform audit topic on Artemis. It is off unless `AUDIT_ENABLED=true`, and it can only be
-  enabled once the API contract artefact (which carries the OpenAPI document the filter reads) is a
-  dependency.
+  Platform audit topic on Artemis. It is off unless `AUDIT_ENABLED=true`. It reads path parameter
+  names from the API contract's OpenAPI document (on the classpath through the contract
+  dependency); an environment that enables it also needs the `AUDIT_ARTEMIS_*` broker settings.
 
 ## Database
 

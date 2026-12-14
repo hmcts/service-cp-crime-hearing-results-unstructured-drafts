@@ -52,10 +52,10 @@ apply {
   from("$rootDir/gradle/apispec-validation.gradle")
 }
 
-// The REST contract is published by hmcts/api-cp-crime-hearing-results-unstructured-drafts
-// (generated interfaces in uk.gov.hmcts.cp.unstructureddrafts.openapi.api / .model). Add it here as
-// `apiSpec libs.api.unstructureddrafts` once a version is released; release builds reject a draft
-// X.Y.Z-<sha> version (./gradlew validateApiSpecVersions).
+// The REST contract, published by hmcts/api-cp-crime-hearing-results-unstructured-drafts: generated
+// interfaces in uk.gov.hmcts.cp.unstructureddrafts.openapi.api / .model, and the OpenAPI document at
+// openapi/openapi-spec.yml, which the audit filter reads. Its version is in gradle/libs.versions.toml;
+// release builds reject a draft X.Y.Z-<sha> version (./gradlew validateApiSpecVersions).
 configurations {
   apiSpec
   implementation.extendsFrom apiSpec
@@ -71,6 +71,17 @@ springBoot {
 }
 
 dependencies {
+  apiSpec(libs.api.unstructureddrafts) {
+    // The contract's POM lists the OpenAPI code generator as a runtime dependency; it is only needed
+    // to generate the contract, never at runtime here.
+    exclude group: 'org.openapitools', module: 'openapi-generator-core'
+  }
+  // The generated interfaces carry Swagger annotations, but the contract lists that library as
+  // runtime-only; without it on the compile classpath javac warns and -Werror fails the build. Same
+  // version as the runtime classpath resolves (it also comes in through the audit filter).
+  compileOnly libs.swagger.annotations
+  testCompileOnly libs.swagger.annotations
+
   implementation libs.spring.boot.starter.actuator
   implementation libs.spring.boot.starter.validation
   implementation libs.micrometer.registry.prometheus

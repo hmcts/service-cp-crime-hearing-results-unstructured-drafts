@@ -13,9 +13,11 @@ import uk.gov.hmcts.cp.unstructureddrafts.support.PostgresTestConfiguration;
 
 /**
  * The HMCTS audit filter is wired from configuration: off by default, and registered when an
- * environment sets {@code audit.http.enabled} and the OpenAPI document it reads path parameters from
- * is on the classpath. The broker connection is only opened when the first audit message is sent,
- * so no broker is needed to prove the wiring.
+ * environment sets {@code audit.http.enabled}. When enabled it reads path parameter names from the
+ * API contract's OpenAPI document ({@code openapi/openapi-spec.yml} in the contract artefact), and the
+ * application fails to start if that document is missing, so the enabled case also proves the
+ * contract is on the classpath. The broker connection is only opened when the first audit message is
+ * sent, so no broker is needed to prove the wiring.
  */
 class AuditConfigurationIT {
 
@@ -34,8 +36,7 @@ class AuditConfigurationIT {
     }
 
     @Nested
-    @SpringBootTest(properties = {"audit.http.enabled=true", "audit.http.openapi-rest-spec=audit-test-openapi.yml",
-        "cp.audit.hosts=localhost", "cp.audit.port=61616"})
+    @SpringBootTest(properties = {"audit.http.enabled=true", "cp.audit.hosts=localhost", "cp.audit.port=61616"})
     @Import(PostgresTestConfiguration.class)
     class WhenEnabled {
 

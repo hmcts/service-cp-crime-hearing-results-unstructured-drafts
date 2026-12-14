@@ -121,8 +121,8 @@ audit:
   http:
     enabled: ${AUDIT_ENABLED:false}
     # The OpenAPI document the filter reads path parameter names from, found anywhere on the
-    # classpath. It is the API contract artefact's openapi/openapi-spec.yml, so audit cannot be
-    # enabled until that artefact is an apiSpec dependency (the context fails to start without it).
+    # classpath: the API contract artefact's openapi/openapi-spec.yml (the context fails to start
+    # without it).
     openapi-rest-spec: ${AUDIT_OPENAPI_REST_SPEC:openapi-spec.yml}
 
 cp:
