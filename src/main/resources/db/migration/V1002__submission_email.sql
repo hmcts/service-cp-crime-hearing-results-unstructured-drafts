@@ -19,22 +19,22 @@ END $$;
 -- Submission Email DDL
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS submission_email (
-    submission_id   UUID         NOT NULL,
-    version_number  INTEGER      NOT NULL,
-    notification_id UUID,
-    email_status    submission_email_status_enum  NOT NULL DEFAULT 'SENDING',
-    email_route     submission_email_route_enum,
-    sent_to_inbox   VARCHAR(320),
-    sent_at         TIMESTAMPTZ,
-    failed_at       TIMESTAMPTZ,
-    error_code      VARCHAR(64),
-    late_result     submission_email_status_enum,
-    late_result_at  TIMESTAMPTZ,
+    submission_id       UUID         NOT NULL,
+    submission_version  INTEGER      NOT NULL,
+    notification_id     UUID,
+    email_status        submission_email_status_enum  NOT NULL DEFAULT 'SENDING',
+    email_route         submission_email_route_enum,
+    sent_to_inbox       VARCHAR(320),
+    sent_at             TIMESTAMPTZ,
+    failed_at           TIMESTAMPTZ,
+    error_code          VARCHAR(64),
+    late_result         submission_email_status_enum,
+    late_result_at      TIMESTAMPTZ,
 
-    CONSTRAINT pk_submission_email PRIMARY KEY (submission_id, version_number),
-    CONSTRAINT fk_se_submission_version FOREIGN KEY (submission_id, version_number)
-        REFERENCES submission (submission_id, number),
-    CONSTRAINT chk_se_version_number_positive CHECK (version_number >= 1)
+    CONSTRAINT pk_submission_email PRIMARY KEY (submission_id, submission_version),
+    CONSTRAINT fk_se_submission_version FOREIGN KEY (submission_id, submission_version)
+        REFERENCES submission (submission_id, submission_version),
+    CONSTRAINT chk_se_submission_version_positive CHECK (submission_version >= 1)
 );
 COMMENT ON TABLE submission_email IS
 'The email of one submitted version and its outcome; one row per SUBMITTED submission row.';
