@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS submission (
     CONSTRAINT uq_sub_hearing_day_version UNIQUE (hearing_id, hearing_day, submission_version),
     CONSTRAINT fk_sub_based_on FOREIGN KEY (based_on_id) REFERENCES submission (id),
 
+    CONSTRAINT chk_sub_status_version CHECK (
+        (status = 'DRAFT'     AND submission_version IS NULL) OR
+        (status = 'SUBMITTED' AND submission_version IS NOT NULL)
+    ),
     CONSTRAINT chk_sub_submission_version_positive CHECK (submission_version IS NULL OR submission_version >= 1),
     CONSTRAINT chk_sub_row_version_non_negative CHECK (row_version >= 0)
 );
@@ -56,6 +60,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_sub_one_draft_per_submission
     WHERE status = 'DRAFT';
 COMMENT ON INDEX ux_sub_one_draft_per_submission IS
 'Only one DRAFT row per submission_id (hearing sitting day).';
+
+CREATE UNIQUE INDEX ux_sub_one_draft_per_hearing_day
+    ON submission (hearing_id, hearing_day)
+    WHERE status = 'DRAFT';
+COMMENT ON INDEX ux_sub_one_draft_per_hearing_day IS
+'Only one DRAFT row per hearing_id and hearing_day (hearing sitting day).';
 
 CREATE INDEX IF NOT EXISTS idx_sub_submission_id
     ON submission (submission_id);
