@@ -31,9 +31,9 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
   schema are all `unstructured_drafts`; local compose `db` on `localhost:55433`
 - API contract: `uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts` 0.0.1 as
   `apiSpec` (see Contract Rule)
-- Audit: `cp-audit-filter-springboot` (Artemis), off unless `AUDIT_ENABLED=true`; it reads the
+- Audit: `cp-audit-filter-springboot` (Artemis), off unless `CP_UD_AUDIT_ENABLED=true`; it reads the
   contract's `openapi/openapi-spec.yml` from the classpath. Enabling it in an environment also needs
-  the `AUDIT_ARTEMIS_*` broker settings
+  the `CP_UD_ARTEMIS_*` broker settings
 - Planned per the LLD, not added yet: `cp-task-manager` (background tasks and outbox) and the Azure
   SDK for Service Bus with managed identity
 - Observability: actuator (health probes, info, prometheus), OpenTelemetry, JSON logging
@@ -136,6 +136,10 @@ Local database: `localhost:55433`, database, user and password `unstructured_dra
 - Imports: Google style (static group first, then one ASCII-sorted group); no wildcard imports.
 - `final` parameters and locals in main code (PMD); constructor injection.
 - British English in docs, comments and log messages.
+- Environment keys the service reads start with `CP_UD_` (platform DevOps rule) and must match the
+  names set in `cpp-flux-config` (`apps/base/services/unstructured-drafts-service/` and the stack
+  overlays, e.g. `apps/overlays/stacks/ste-29/`). Standard Spring and platform keys (`SERVER_*`,
+  `OTEL_*`, `APPLICATIONINSIGHTS_CONNECTION_STRING`) keep their own names.
 - Coverage thresholds in `gradle/github/test.gradle` are a ratchet: raise them, never lower them
   (CI fails a PR that lowers one).
 - Workflow actions use their major version tag (`@v7`), as the team agreed; actions still at 0.x
@@ -146,6 +150,6 @@ GitHub Actions → ADO pipeline 460 → ACR → shared `springboot-app` Helm cha
 (Helm values, identity, network policy) lives in the infrastructure repos, not here. Pushes to
 `main` trigger a deploy, so never merge a change that needs configuration the environments do not
 have yet. The service needs its database at start-up: the `unstructured_drafts` database and user
-and the `UD_DATASOURCE_*` settings must exist in an environment before this service deploys there.
+and the `CP_UD_DATASOURCE_*` settings must exist in an environment before this service deploys there.
 The LLD expects managed identity (no database password) when deployed; that needs the Azure
 passwordless JDBC support, not yet added.

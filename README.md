@@ -39,9 +39,9 @@ The business endpoints are defined by the API contract (nine operations, listed 
   (415/406), so a caller can never choose the action. With no routes and no rules yet, every
   business request is refused with 403.
 - **Audit**: `cp-audit-filter-springboot` publishes each request and response to the Common
-  Platform audit topic on Artemis. It is off unless `AUDIT_ENABLED=true`. It reads path parameter
+  Platform audit topic on Artemis. It is off unless `CP_UD_AUDIT_ENABLED=true`. It reads path parameter
   names from the API contract's OpenAPI document (on the classpath through the contract
-  dependency); an environment that enables it also needs the `AUDIT_ARTEMIS_*` broker settings.
+  dependency); an environment that enables it also needs the `CP_UD_ARTEMIS_*` broker settings.
 
 ## Database
 
@@ -69,15 +69,16 @@ Docker must be running.
 |---|---|---|
 | `SERVER_PORT` | `4550` | HTTP port |
 | `SERVER_SERVLET_CONTEXT_PATH` | `/unstructured-drafts` | Context path |
-| `UD_DATASOURCE_URL` | `jdbc:postgresql://localhost:55433/unstructured_drafts` | Postgres database (local compose default) |
-| `UD_DATASOURCE_USERNAME`, `UD_DATASOURCE_PASSWORD` | `unstructured_drafts` | Database user (local compose default; from Key Vault when deployed) |
-| `UD_DB_POOL_SIZE`, `UD_DB_MIN_IDLE`, `UD_DB_CONNECTION_TIMEOUT` … | `10`, `2`, `30000` … | Hikari pool settings |
-| `CP_BASE_URL` | `http://localhost:8080` | Host of the gateway to the Common Platform context APIs (usersgroups permissions lookup) |
+| `CP_UD_DATASOURCE_URL` | `jdbc:postgresql://localhost:55433/unstructured_drafts` | Postgres database (local compose default) |
+| `CP_UD_DATASOURCE_USERNAME`, `CP_UD_DATASOURCE_PASSWORD` | `unstructured_drafts` | Database user (local compose default; from Key Vault when deployed) |
+| `CP_UD_DB_POOL_SIZE`, `CP_UD_DB_MIN_IDLE`, `CP_UD_DB_CONNECTION_TIMEOUT` … | `10`, `2`, `30000` … | Hikari pool settings |
+| `CP_UD_BASE_URL` | `http://localhost:8080` | Host of the gateway to the Common Platform context APIs (usersgroups permissions lookup) |
 | `AUTHZ_ENABLED` | `true` | Authorisation filter on/off |
-| `AUDIT_ENABLED` | `false` | Audit filter on/off |
-| `AUDIT_ARTEMIS_HOSTS`, `AUDIT_ARTEMIS_PORT` | `localhost`, `61616` | Audit broker |
-| `AUDIT_ARTEMIS_USER`, `AUDIT_ARTEMIS_PASSWORD` | empty | Audit broker credentials (from Key Vault) |
-| `AUDIT_ARTEMIS_SSL_ENABLED`, `AUDIT_ARTEMIS_VERIFY_HOST` | `false` | Audit broker TLS |
+| `CP_UD_AUDIT_ENABLED` | `false` | Audit filter on/off |
+| `CP_UD_ARTEMIS_HOST_PRIMARY`, `CP_UD_ARTEMIS_PORT` | `localhost`, `61616` | Audit broker |
+| `CP_UD_ARTEMIS_USER`, `CP_UD_ARTEMIS_PASSWORD` | empty | Audit broker credentials (from Key Vault) |
+| `CP_UD_ARTEMIS_SSL_ENABLED`, `CP_UD_ARTEMIS_VERIFY_HOST` | `false` | Audit broker TLS |
+| `CP_UD_ARTEMIS_HA` | `false` | Audit broker high availability |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | none | Application Insights agent (from Key Vault) |
 | `OTEL_TRACES_URL`, `OTEL_METRICS_ENABLED`, `OTEL_METRICS_URL`, `TRACING_SAMPLER_PROBABILITY` | local values | OpenTelemetry export |
 
