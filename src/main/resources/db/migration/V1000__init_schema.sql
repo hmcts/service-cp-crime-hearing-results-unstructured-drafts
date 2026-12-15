@@ -13,5 +13,5 @@
 -- updates to SUBMITTED rows, and the GIN index on hearing_ids. The outbox and task tables belong to
 -- cp-task-manager.
 
-COMMENT ON SCHEMA unstructured_drafts IS
+COMMENT ON SCHEMA public IS
     'Owned by service-cp-crime-hearing-results-unstructured-drafts; managed by Flyway';
