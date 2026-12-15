@@ -10,21 +10,21 @@ spring:
   # Postgres database, user and schema `unstructured_drafts` (LLD section 9). Because the schema has
   # the user's name, Postgres's default search_path ("$user", public) puts every connection in it.
   # The defaults match the `db` service in docker-compose.yml and are for local development only;
-  # deployed environments set UD_DATASOURCE_URL, _USERNAME and _PASSWORD.
+  # deployed environments set CP_UD_DATASOURCE_URL, _USERNAME and _PASSWORD.
   datasource:
-    url: ${UD_DATASOURCE_URL:jdbc:postgresql://localhost:55433/unstructured_drafts}
-    username: ${UD_DATASOURCE_USERNAME:unstructured_drafts}
-    password: ${UD_DATASOURCE_PASSWORD:unstructured_drafts}
+    url: ${CP_UD_DATASOURCE_URL:jdbc:postgresql://localhost:55433/unstructured_drafts}
+    username: ${CP_UD_DATASOURCE_USERNAME:unstructured_drafts}
+    password: ${CP_UD_DATASOURCE_PASSWORD:unstructured_drafts}
     driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: unstructured-drafts-hikari
-      maximum-pool-size: ${UD_DB_POOL_SIZE:10}
-      minimum-idle: ${UD_DB_MIN_IDLE:2}
-      connection-timeout: ${UD_DB_CONNECTION_TIMEOUT:30000}
-      idle-timeout: ${UD_DB_IDLE_TIMEOUT:600000}
-      max-lifetime: ${UD_DB_MAX_LIFETIME:1800000}
-      keepalive-time: ${UD_DB_KEEPALIVE_TIME:300000}
-      validation-timeout: ${UD_DB_VALIDATION_TIMEOUT:5000}
+      maximum-pool-size: ${CP_UD_DB_POOL_SIZE:10}
+      minimum-idle: ${CP_UD_DB_MIN_IDLE:2}
+      connection-timeout: ${CP_UD_DB_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${CP_UD_DB_IDLE_TIMEOUT:600000}
+      max-lifetime: ${CP_UD_DB_MAX_LIFETIME:1800000}
+      keepalive-time: ${CP_UD_DB_KEEPALIVE_TIME:300000}
+      validation-timeout: ${CP_UD_DB_VALIDATION_TIMEOUT:5000}
       auto-commit: false
 
   jpa:
@@ -101,7 +101,7 @@ management:
 authz:
   http:
     enabled: ${AUTHZ_ENABLED:true}
-    identity-url-template: ${CP_BASE_URL:http://localhost:8080}/usersgroups-query-api/query/api/rest/usersgroups/users/logged-in-user/permissions
+    identity-url-template: ${CP_UD_BASE_URL:http://localhost:8080}/usersgroups-query-api/query/api/rest/usersgroups/users/logged-in-user/permissions
     user-id-header: "CJSCPPUID"
     action-header: "CPP-ACTION"
     accept-header: "application/vnd.usersgroups.get-logged-in-user-permissions+json"
@@ -114,25 +114,26 @@ authz:
       - "/error"
 
 # Audit (cp-audit-filter-springboot): each request and response is published to the Common Platform
-# audit topic (jms.topic.auditing.event) on the Artemis broker. Off unless AUDIT_ENABLED=true; a
+# audit topic (jms.topic.auditing.event) on the Artemis broker. Off unless CP_UD_AUDIT_ENABLED=true; a
 # deployed environment that enables it must also supply the broker settings below. The broker
 # password comes from Key Vault, never from a default here.
 audit:
   http:
-    enabled: ${AUDIT_ENABLED:false}
+    enabled: ${CP_UD_AUDIT_ENABLED:false}
     # The OpenAPI document the filter reads path parameter names from, found anywhere on the
     # classpath: the API contract artefact's openapi/openapi-spec.yml (the context fails to start
     # without it).
-    openapi-rest-spec: ${AUDIT_OPENAPI_REST_SPEC:openapi-spec.yml}
+    openapi-rest-spec: ${CP_UD_AUDIT_OPENAPI_REST_SPEC:openapi-spec.yml}
 
 cp:
   audit:
-    hosts: ${AUDIT_ARTEMIS_HOSTS:localhost}
-    port: ${AUDIT_ARTEMIS_PORT:61616}
-    user: ${AUDIT_ARTEMIS_USER:}
-    password: ${AUDIT_ARTEMIS_PASSWORD:}
-    ssl-enabled: ${AUDIT_ARTEMIS_SSL_ENABLED:false}
-    verify-host: ${AUDIT_ARTEMIS_VERIFY_HOST:false}
+    hosts: ${CP_UD_ARTEMIS_HOST_PRIMARY:localhost}
+    port: ${CP_UD_ARTEMIS_PORT:61616}
+    high-availability: ${CP_UD_ARTEMIS_HA:false}
+    user: ${CP_UD_ARTEMIS_USER:}
+    password: ${CP_UD_ARTEMIS_PASSWORD:}
+    ssl-enabled: ${CP_UD_ARTEMIS_SSL_ENABLED:false}
+    verify-host: ${CP_UD_ARTEMIS_VERIFY_HOST:false}
     # No truststore/keystore defaults: the library treats any non-null value as "provided". Set
     # CP_AUDIT_TRUSTSTORE / CP_AUDIT_TRUSTSTORE_PASSWORD in an environment that needs them.
 

@@ -91,7 +91,7 @@ dependencies {
   // the caller's usersgroups permissions
   implementation libs.cp.auth.rules.filter
   // HMCTS audit: request/response audit events published to the Artemis audit topic. Switched on
-  // per environment with AUDIT_ENABLED (see application.yaml)
+  // per environment with CP_UD_AUDIT_ENABLED (see application.yaml)
   implementation libs.cp.audit.filter
 
   testImplementation libs.wiremock.standalone
