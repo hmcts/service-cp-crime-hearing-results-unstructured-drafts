@@ -6,8 +6,9 @@ sitting day, save them as a draft, and send them to the courthouse admin inbox a
 versions. The only caller is the hearing UI, through the IDAM gateway.
 
 **Current state: service foundation plus the API contract.** Build, security, audit, observability,
-CI/CD, the Postgres schema (Flyway, no tables yet) and the API contract 0.0.1 (generated interfaces,
-not implemented) are in place; no business endpoint exists yet.
+CI/CD, the Postgres schema (Flyway: `submission` and `submission_email`, LLD section 2; no JPA
+entities yet) and the API contract 0.0.1 (generated interfaces, not implemented) are in place; no
+business endpoint exists yet.
 
 ## Programme
 Crime Common Platform (CPP) — Modern by Default (MbD). Code owners: `@hmcts/cp-court-hearing`.
