@@ -45,10 +45,7 @@ The business endpoints are defined by the API contract (nine operations, listed 
 
 ## Database
 
-PostgreSQL 17 with Flyway. The database, its user and the service's schema are all named
-`unstructured_drafts` (LLD section 9). Flyway creates the schema and keeps its history there;
-because the schema has the user's name, Postgres's default `search_path` puts every connection in
-it. Hibernate validates entities against the schema and never changes it.
+PostgreSQL 17 with Flyway. The database and its user are named`unstructured_drafts` (LLD section 9).
 
 Migrations live in `src/main/resources/db/migration`. `V1000__init_schema.sql` sets up the schema;
 `V1001__submission.sql` and `V1002__submission_email.sql` add the tables of the LLD's data model

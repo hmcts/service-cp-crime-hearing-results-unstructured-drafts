@@ -7,8 +7,6 @@ spring:
   jackson:
     default-property-inclusion: non_null
 
-  # Postgres database, user and schema `unstructured_drafts` (LLD section 9). Because the schema has
-  # the user's name, Postgres's default search_path ("$user", public) puts every connection in it.
   # The defaults match the `db` service in docker-compose.yml and are for local development only;
   # deployed environments set CP_UD_DATASOURCE_URL, _USERNAME and _PASSWORD.
   datasource:
