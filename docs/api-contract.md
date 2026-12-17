@@ -19,15 +19,27 @@ sections 3 (API) and 4.9 (access).
 | Models | `uk.gov.hmcts.cp.unstructureddrafts.openapi.model` (Lombok builders, `NON_NULL` JSON) |
 | OpenAPI document | `openapi/openapi-spec.yml` inside the jar; the audit filter finds it on the classpath |
 
-The interfaces are generated with `interfaceOnly`: each method has a default body and nothing
-implements them yet, so importing the contract adds **no live endpoint**. Every business request
-is still refused with 403 until its endpoint, `ActionRoute` and Drools rule land together.
+The interfaces are generated with `interfaceOnly`: each method has a default body answering 501
+Not Implemented. Three stub controllers in `uk.gov.hmcts.cp.unstructureddrafts.controllers`
+(`SubmissionController`, `VersionsController`, `SendStatusController`) implement them without
+overriding any method (CRA-475), so every operation is live, routed and authorised, and answers
+501 until its behaviour lands. Implementing an operation means overriding its method in the
+matching controller.
 
 ## Operations
 
 All paths are under the context path `/unstructured-drafts`. Action names and permissions are the
-LLD's (sections 3.2 and 4.9); the permission must be confirmed against usersgroups static data
-before each rule is written.
+LLD's (sections 3.2 and 4.9). Each has its route in `ActionRoute.ROUTES` and its rule in
+`src/main/resources/acl/unstructured-drafts-rules.drl`. "Send results to admin (CPR)" is the
+usersgroups permission `{"object":"results to admin (CPR)","action":"Send"}`, loaded through SDP
+(permission ID `ffcda2c7-0924-4e1d-9ea9-4189e53321e8`; `PermissionConstants.accessToUdsPermissions()`). The CPR operations also admit members of
+the `System Users` group (`PermissionConstants.SYSTEM_USERS`), for system (service-to-service) callers,
+using the CDKS rule pattern (`isMemberOfAnyOfTheSuppliedGroups(..., "System Users")` or the
+permission).
+
+"Any identified user" for the send-status reads means any request with a `CJSCPPUID`: those rules
+have no condition, so they also admit a user usersgroups does not know, or any user while
+usersgroups is unreachable (the authorisation filter then evaluates with an empty identity).
 
 | Operation (interface method) | Method and path | LLD action | Permission |
 |---|---|---|---|
@@ -55,6 +67,10 @@ Headers in the contract: `CJSCPPUID` (required; the user, set by the IDAM gatewa
   that adds, removes or moves an operation fails it, so the change is reviewed together with the
   matching `ActionRoute` and rule. It also checks the OpenAPI document is on the classpath and that
   no operation produces a vendor media type.
+- `StubControllersIT` calls every operation through the real filter chain with the WireMock
+  usersgroups users in `docker/wiremock`: the CPR permission holder (`1111…`) and a System Users
+  member (`2222…`) get 501, any other user gets 403 on the CPR operations and 501 on send-status.
+  `ActionHeaderFilterTest` checks each contract path gets its LLD action.
 - `AuditConfigurationIT` starts the application with audit enabled against the real document (the
   audit filter loads its 8 paths); the application would not start without it.
 - `./gradlew validateApiSpecVersions` (run by the release workflow) refuses a draft `X.Y.Z-<sha>`

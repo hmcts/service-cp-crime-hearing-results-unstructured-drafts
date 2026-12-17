@@ -1,0 +1,11 @@
+{
+  "groups": [
+    {
+      "groupId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "groupName": "System Users",
+      "prosecutingAuthority": "ALL"
+    }
+  ],
+  "switchableRoles": [],
+  "permissions": []
+}

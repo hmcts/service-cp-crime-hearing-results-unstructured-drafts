@@ -5,10 +5,10 @@ Magistrates"). Magistrates' legal advisers type free-text results per offence an
 one hearing sitting day, save them as a draft, and send them to the courthouse admin inbox as
 numbered versions.
 
-> **Status: service foundation plus the API contract.** The repository has the HMCTS Spring Boot
-> build, security, audit, observability and CI/CD baseline, and imports API contract 0.0.1. No
-> business endpoint is implemented yet; every business request is refused until its endpoint, route
-> and authorisation rule land together.
+> **Status: service foundation, API contract and stub endpoints.** The repository has the HMCTS
+> Spring Boot build, security, audit, observability and CI/CD baseline, and imports API contract
+> 0.0.1. All nine contract operations are routed and authorised, and answer 501 Not Implemented
+> until their behaviour lands (CRA-475).
 
 The REST contract lives in
 [api-cp-crime-hearing-results-unstructured-drafts](https://github.com/hmcts/api-cp-crime-hearing-results-unstructured-drafts).
@@ -27,7 +27,8 @@ The context path is `/unstructured-drafts`; the port is `4550`.
 | GET | `/actuator/prometheus` | Metrics |
 
 The business endpoints are defined by the API contract (nine operations, listed in
-[docs/api-contract.md](docs/api-contract.md)) and are not built yet.
+[docs/api-contract.md](docs/api-contract.md)). Each is served by a stub controller that answers
+501 Not Implemented once authorisation admits the request.
 
 ## Security and audit
 
@@ -36,8 +37,10 @@ The business endpoints are defined by the API contract (nine operations, listed 
 - **Authorisation**: `cp-auth-rules-filter` evaluates the Drools rules in
   `src/main/resources/acl/` against the caller's usersgroups permissions. `ActionHeaderFilter` names
   the action from the request method and path (`ActionRoute.ROUTES`) and refuses vendor media types
-  (415/406), so a caller can never choose the action. With no routes and no rules yet, every
-  business request is refused with 403.
+  (415/406), so a caller can never choose the action. The CPR operations admit a user with the
+  "Send results to admin (CPR)" permission (`object` `results to admin (CPR)`, `action` `Send`) or a
+  member of `System Users`; the two send-status reads admit any identified user. Any other request
+  is refused with 403. The permission and group names are in `PermissionConstants`.
 - **Audit**: `cp-audit-filter-springboot` publishes each request and response to the Common
   Platform audit topic on Artemis. It is off unless `CP_UD_AUDIT_ENABLED=true`. It reads path parameter
   names from the API contract's OpenAPI document (on the classpath through the contract

@@ -27,7 +27,7 @@ class ActionHeaderFilterTest {
     private static final String READ_THINGS = "unstructureddrafts.read-things";
     private static final String WRITE_THING = "unstructureddrafts.write-thing";
 
-    /** Routes standing in for the service's own: the production table is empty until an endpoint lands. */
+    /** Routes standing in for the service's own, so the filter's behaviour is tested apart from the contract. */
     private static final List<ActionRoute> ROUTES = List.of(
             new ActionRoute(Set.of("GET", "HEAD"), Pattern.compile("/things"), READ_THINGS),
             new ActionRoute(Set.of("PUT"), Pattern.compile("/things/[^/]+"), WRITE_THING));
@@ -60,19 +60,47 @@ class ActionHeaderFilterTest {
         return seen.get();
     }
 
-    @Test
-    void the_production_route_table_should_be_empty_until_an_endpoint_lands() {
-        assertThat(ActionRoute.ROUTES).isEmpty();
+    private static ActionHeaderFilter production() {
+        return new ActionHeaderFilter(new StaticListableBeanFactory().getBeanProvider(HttpAuthzProperties.class));
     }
 
-    @Test
-    void the_production_filter_should_give_no_request_an_action() throws Exception {
-        final ActionHeaderFilter production = new ActionHeaderFilter(
-                new StaticListableBeanFactory().getBeanProvider(HttpAuthzProperties.class));
-        final MockHttpServletRequest request = request("GET", "/things");
-        request.addHeader(ACTION, READ_THINGS);
+    @ParameterizedTest
+    @CsvSource({
+        "GET,    /hearings/h1/2026-12-01/submission,                unstructured-drafts.get-submission",
+        "PUT,    /hearings/h1/2026-12-01/submission/draft,          unstructured-drafts.save-draft",
+        "DELETE, /hearings/h1/2026-12-01/submission/draft/changes,  unstructured-drafts.discard-draft-changes",
+        "GET,    /submissions/s1,                                   unstructured-drafts.get-submission-by-id",
+        "POST,   /hearings/h1/2026-12-01/submission/versions,       unstructured-drafts.submit-version",
+        "GET,    /hearings/h1/2026-12-01/submission/versions,       unstructured-drafts.get-versions",
+        "GET,    /hearings/h1/2026-12-01/submission/versions/2,     unstructured-drafts.get-version",
+        "GET,    /hearings/h1/2026-12-01/send-status,               unstructured-drafts.get-hearing-send-status",
+        "GET,    /send-status,                                      unstructured-drafts.get-court-list-send-status"})
+    void production_filter_should_give_each_contract_operation_its_lld_action(final String method,
+                                                                               final String path,
+                                                                               final String action)
+            throws Exception {
+        final MockHttpServletRequest request = request(method, path);
+        request.addHeader(ACTION, "caller.chosen-action");
 
-        final HttpServletRequest seen = pass(production, request);
+        final HttpServletRequest seen = pass(production(), request);
+
+        assertThat(Collections.list(seen.getHeaders(ACTION))).containsExactly(action);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "POST,   /hearings/h1/2026-12-01/submission",
+        "GET,    /hearings/h1/2026-12-01/submission/draft",
+        "GET,    /hearings/h1/submission",
+        "GET,    /hearings/h1/2026-12-01/submission/versions/2/extra",
+        "DELETE, /submissions/s1"})
+    void production_filter_should_give_no_action_to_a_method_and_path_outside_the_contract(final String method,
+                                                                                         final String path)
+            throws Exception {
+        final MockHttpServletRequest request = request(method, path);
+        request.addHeader(ACTION, "unstructured-drafts.get-submission");
+
+        final HttpServletRequest seen = pass(production(), request);
 
         assertThat(seen.getHeader(ACTION)).isNull();
         assertThat(Collections.list(seen.getHeaderNames())).doesNotContain(ACTION);

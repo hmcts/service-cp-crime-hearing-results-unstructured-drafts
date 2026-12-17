@@ -1,0 +1,17 @@
+{
+  "groups": [
+    {
+      "groupId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "groupName": "Legal Advisers"
+    }
+  ],
+  "switchableRoles": [],
+  "permissions": [
+    {
+      "permissionId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "object": "results to admin (CPR)",
+      "action": "Send",
+      "description": "Send results to admin (CPR)"
+    }
+  ]
+}

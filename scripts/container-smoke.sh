@@ -12,9 +12,10 @@
 #
 # It proves the packaged artefact starts and answers, which no JUnit suite can: the *IT suites run
 # inside the build's JVM and would still pass if the image were unbuildable. After readiness it
-# makes one identified request to a business path and requires the authorisation filter to refuse
-# it with 403 (no rule admits any action yet). Once the first endpoint lands, replace that check
-# with an authorised read.
+# makes two identified requests: one to a path no route names, which the authorisation filter must
+# refuse with 403, and one read by the WireMock user holding the CPR permission, which proves the
+# usersgroups lookup and the rule admitted it, and which the stub controller answers with 501. When
+# getSubmission is implemented, change that expectation to its real status.
 
 set -euo pipefail
 
@@ -26,6 +27,9 @@ export APP_PORT
 readonly BASE_URL="http://localhost:${APP_PORT}/unstructured-drafts"
 readonly READINESS_URL="${BASE_URL}/actuator/health/readiness"
 readonly BUSINESS_URL="${BASE_URL}/hearings/smoke"
+readonly ADMITTED_URL="${BASE_URL}/hearings/7f1c2a4e-0000-4000-8000-000000000001/2026-12-01/submission"
+# The WireMock usersgroups user holding "Send results to admin (CPR)" (docker/wiremock).
+readonly CPR_USER="11111111-1111-4111-8111-111111111111"
 
 # A project name of this script's own. Everything it creates is namespaced under it, so the
 # teardown's `down --volumes` can only ever destroy what this script made, never a developer's own
@@ -113,4 +117,12 @@ if [ "$status_code" != "403" ]; then
   exit 1
 fi
 
-log "PASS: readiness reported UP and the authorisation filter refused an unadmitted request"
+log "calling ${ADMITTED_URL}"
+status_code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 \
+  -H "CJSCPPUID: ${CPR_USER}" "$ADMITTED_URL")
+if [ "$status_code" != "501" ]; then
+  log "FAIL: an admitted request to a stub endpoint answered ${status_code}, expected 501"
+  exit 1
+fi
+
+log "PASS: readiness reported UP, an unadmitted request was refused and an admitted one reached its stub"

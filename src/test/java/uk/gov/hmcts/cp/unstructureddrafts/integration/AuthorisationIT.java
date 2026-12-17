@@ -21,8 +21,9 @@ import uk.gov.hmcts.cp.unstructureddrafts.support.PostgresTestConfiguration;
 
 /**
  * The service starts with the real authorisation filter, reports ready without a user, and refuses
- * every business request while no endpoint has a route and a rule: 401 without CJSCPPUID, 403 with
- * it, and 406 for a vendor media type before authorisation runs.
+ * a business request outside the contract's routes: 401 without CJSCPPUID, 403 with it, and 406 for
+ * a vendor media type before authorisation runs. The contract's operations are in
+ * {@link StubControllersIT}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresTestConfiguration.class)
@@ -80,7 +81,7 @@ class AuthorisationIT {
     }
 
     @Test
-    void a_business_request_with_a_user_should_be_refused_with_403_while_no_rule_admits_it() throws Exception {
+    void a_business_request_with_a_user_should_be_refused_with_403_when_no_route_names_it() throws Exception {
         assertThat(call("/hearings/any", UUID.randomUUID().toString(), null).statusCode()).isEqualTo(403);
     }
 
