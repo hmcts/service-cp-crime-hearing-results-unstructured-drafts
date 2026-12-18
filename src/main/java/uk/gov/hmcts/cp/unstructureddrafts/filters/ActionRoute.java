@@ -17,12 +17,30 @@ import java.util.regex.Pattern;
  */
 public record ActionRoute(Set<String> methods, Pattern path, String action) {
 
+    private static final String GET = "GET";
+
+    /** One path segment: a path parameter's value. */
+    private static final String SEGMENT = "[^/]+";
+
+    /** {@code /hearings/{hearingId}/{hearingDay}}. */
+    private static final String HEARING_DAY = "/hearings/" + SEGMENT + "/" + SEGMENT;
+
     /**
-     * The service's route table. Empty until the first endpoint lands: every business request then
-     * has no action, is named {@code "<METHOD> <path>"} by the authorisation filter, matches no rule
-     * and is refused with 403.
+     * The service's route table: one route per operation of the API contract, with the LLD's action
+     * name (sections 3.2 and 4.9; see {@code docs/api-contract.md}). A business request matching no
+     * route has no action, is named {@code "<METHOD> <path>"} by the authorisation filter, matches
+     * no rule and is refused with 403.
      */
-    public static final List<ActionRoute> ROUTES = List.of();
+    public static final List<ActionRoute> ROUTES = List.of(
+            route(GET, HEARING_DAY + "/submission", "unstructured-drafts.get-submission"),
+            route("PUT", HEARING_DAY + "/submission/draft", "unstructured-drafts.save-draft"),
+            route("DELETE", HEARING_DAY + "/submission/draft/changes", "unstructured-drafts.discard-draft-changes"),
+            route(GET, "/submissions/" + SEGMENT, "unstructured-drafts.get-submission-by-id"),
+            route("POST", HEARING_DAY + "/submission/versions", "unstructured-drafts.submit-version"),
+            route(GET, HEARING_DAY + "/submission/versions", "unstructured-drafts.get-versions"),
+            route(GET, HEARING_DAY + "/submission/versions/" + SEGMENT, "unstructured-drafts.get-version"),
+            route(GET, HEARING_DAY + "/send-status", "unstructured-drafts.get-hearing-send-status"),
+            route(GET, "/send-status", "unstructured-drafts.get-court-list-send-status"));
 
     /**
      * Copies the methods so the route cannot change after it is built.
@@ -44,5 +62,9 @@ public record ActionRoute(Set<String> methods, Pattern path, String action) {
      */
     public boolean matches(final String requestMethod, final String requestPath) {
         return methods.contains(requestMethod) && path.matcher(requestPath).matches();
+    }
+
+    private static ActionRoute route(final String method, final String path, final String action) {
+        return new ActionRoute(Set.of(method), Pattern.compile(path), action);
     }
 }

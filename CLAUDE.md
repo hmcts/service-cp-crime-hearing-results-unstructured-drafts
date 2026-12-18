@@ -5,14 +5,14 @@ Magistrates"). Legal advisers type free-text results per offence and application
 sitting day, save them as a draft, and send them to the courthouse admin inbox as numbered
 versions. The only caller is the hearing UI, through the IDAM gateway.
 
-**Current state: service foundation plus the API contract.** Build, security, audit, observability,
-CI/CD, the Postgres schema (Flyway: `submission` and `submission_email`, LLD section 2; no JPA
-entities yet) and the API contract 0.0.1 (generated interfaces, not implemented) are in place; no
-business endpoint exists yet.
+**Current state: service foundation, API contract and stub endpoints.** Build, security, audit,
+observability, CI/CD, the Postgres schema (Flyway: `submission` and `submission_email`, LLD section
+2; no JPA entities yet) and the API contract 0.0.1 are in place. All nine operations are routed,
+authorised and served by stub controllers that answer 501 (CRA-475); no behaviour is implemented.
 
 ## Programme
 Crime Common Platform (CPP) — Modern by Default (MbD). Code owners: `@hmcts/cp-court-hearing`.
-Jira: CRA-216 (programme), CRA-451 (API contract).
+Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
 
 ## Key Documentation
 | Document | Where |
@@ -57,6 +57,8 @@ Jira: CRA-216 (programme), CRA-451 (API contract).
 | `.github/pmd-ruleset.xml`, `.github/pmd-test-ruleset.xml` | PMD rules for main and test |
 | `.github/rulesets/*.json` | Record of the live `main` rulesets (GitHub does not read them): `main-review` (1 approval, bypassable when merging a PR) and `main-branch-protection` (required checks, up to date, no bypass). After editing one, apply it with `gh api -X PUT repos/<repo>/rulesets/<id> --input <file>` |
 | `src/main/resources/acl/` | Authorisation rules |
+| `controllers/` | `SubmissionController`, `VersionsController`, `SendStatusController`: implement the generated interfaces (stubs, 501) |
+| `controllers/accesscontrol/PermissionConstants` | The usersgroups permission and group names the rules check |
 | `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
 | `docs/api-contract.md` | The imported API contract: version, operations with LLD actions and permissions, upgrade steps |
 | `Dockerfile` | The one image definition, used by local compose, the GitHub image build and ADO. Do not add a second (test-only) Dockerfile unless the local stack needs something that must never ship |
@@ -73,6 +75,8 @@ and `SendStatusApi` in `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`, models 
   version. Release builds reject draft `X.Y.Z-<sha>` api versions (`validateApiSpecVersions`).
 - `ApiContractTest` pins the nine operations (LLD 3.2). When a contract change moves one, update the
   test, `ActionRoute.ROUTES` and the Drools rule together.
+- Each interface has one controller. Implement an operation by overriding its method there; an
+  operation not yet overridden answers the generated 501.
 - Keep the 0.0.1 build workarounds in `build.gradle` (generator excluded, Swagger annotations
   `compileOnly`) until a contract release fixes them; see `docs/api-contract.md`.
 
@@ -88,16 +92,26 @@ and `SendStatusApi` in `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`, models 
 - The outbox and task tables belong to cp-task-manager, not to these migrations.
 - Store users by user ID only; never names or email addresses.
 
-## Adding an endpoint (checklist)
-1. Implement the generated interface method (operations, actions and permissions in
+## Authorisation
+- The CPR operations admit the "Send results to admin (CPR)" permission, usersgroups
+  `{"object":"results to admin (CPR)","action":"Send"}` (loaded through SDP;
+  `PermissionConstants.accessToUdsPermissions()`), or the `System Users` group. The two
+  send-status reads admit any request with a `CJSCPPUID` (no usersgroups check). Rules reference
+  `PermissionConstants`, never a literal permission JSON.
+- WireMock users in `docker/wiremock` (used by the ITs and local compose): `1111…` holds the CPR
+  permission, `2222…` is in System Users, any other `CJSCPPUID` has no permissions.
+
+## Implementing an operation (checklist)
+The route, rule and 501 stub of every contract operation already exist (CRA-475).
+1. Override the generated method in its controller (operations, actions and permissions in
    `docs/api-contract.md`).
-2. Add its `ActionRoute` (methods + whole-path pattern + action name) to `ActionRoute.ROUTES`.
-3. Add the Drools rule admitting that action to `src/main/resources/acl/`, with the usersgroups
-   permission confirmed against usersgroups static data.
-4. Unit tests plus an `*IT` through the real filter chain (401 / 403 / admitted), importing
-   `PostgresTestConfiguration`.
-5. When the first endpoint lands, replace the 403 check in `scripts/container-smoke.sh` with an
-   authorised read.
+2. Unit tests, and change its case in `StubControllersIT` from 501 to the real outcome (or move it
+   to the operation's own `*IT`, importing `PostgresTestConfiguration`).
+3. A new or moved operation (contract change) needs its `ActionRoute`, Drools rule (permission from
+   `PermissionConstants`, confirmed against usersgroups static data) and `ApiContractTest` entry
+   together.
+4. When `getSubmission` is implemented, change the 501 check in `scripts/container-smoke.sh` to
+   its real status.
 
 ## Security Rules
 - Never commit internal hostnames, keys, connection strings, tokens, credentials, people's names

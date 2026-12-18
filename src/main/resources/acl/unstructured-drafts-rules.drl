@@ -1,5 +1,6 @@
 import uk.gov.moj.cpp.authz.drools.Outcome;
 import uk.gov.moj.cpp.authz.drools.Action;
+import uk.gov.hmcts.cp.unstructureddrafts.controllers.accesscontrol.PermissionConstants;
 
 global uk.gov.moj.cpp.authz.http.providers.UserAndGroupProvider userAndGroupProvider;
 
@@ -12,18 +13,95 @@ global uk.gov.moj.cpp.authz.http.providers.UserAndGroupProvider userAndGroupProv
 // application/vnd.* media type (which the filter would rank above CPP-ACTION) is refused by
 // ActionHeaderFilter with 415 or 406 before these rules run.
 //
-// NO RULES YET: the service serves no business endpoint, so every business request is refused.
-// Each endpoint adds its route to ActionRoute.ROUTES and its rule here in the same change. The
-// usersgroups permission each action requires must be confirmed against the usersgroups static data
-// before its rule is written. The actions and their permissions are set out in the LLD
-// ("CRA-CPR Tool Replacement – Low-Level Design", sections 3.2 and 4.9). For example:
-//
-// rule "Allow - load the day's submission state"
-// when
-//   $o: Outcome()
-//   $a: Action(name == "unstructured-drafts.get-submission")
-//   eval(userAndGroupProvider.hasPermission($a,
-//       "{\"object\":\"Send results to admin (CPR)\",\"action\":\"Access\"}"))
-// then
-//   $o.setSuccess(true);
-// end
+// The actions and their permissions are the LLD's ("CRA-CPR Tool Replacement – Low-Level Design",
+// sections 3.2 and 4.9; table in docs/api-contract.md). The CPR operations admit a user holding the
+// "Send results to admin (CPR)" permission, or a member of the System Users group (service-to-service
+// calls). The two send-status reads admit any identified user: the authorisation filter has already
+// refused a request without CJSCPPUID with 401. Those two rules check nothing else, so they also
+// admit a user usersgroups does not know, or any user while usersgroups is unreachable.
+
+rule "Allow CPR – get-submission"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.get-submission")
+  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
+  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow CPR – save-draft"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.save-draft")
+  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
+  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow CPR – discard-draft-changes"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.discard-draft-changes")
+  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
+  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow CPR – get-submission-by-id"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.get-submission-by-id")
+  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
+  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow CPR – submit-version"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.submit-version")
+  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
+  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow CPR – get-versions"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.get-versions")
+  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
+  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow CPR – get-version"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.get-version")
+  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
+  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow identified user – get-hearing-send-status"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.get-hearing-send-status")
+then
+  $o.setSuccess(true);
+end
+
+rule "Allow identified user – get-court-list-send-status"
+when
+  $o: Outcome()
+  $a: Action(name == "unstructured-drafts.get-court-list-send-status")
+then
+  $o.setSuccess(true);
+end
