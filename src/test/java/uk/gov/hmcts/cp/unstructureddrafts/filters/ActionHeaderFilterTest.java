@@ -68,8 +68,7 @@ class ActionHeaderFilterTest {
     @CsvSource({
         "GET,    /hearings/h1/2026-12-01/submission,                unstructured-drafts.get-submission",
         "PUT,    /hearings/h1/2026-12-01/submission/draft,          unstructured-drafts.save-draft",
-        "DELETE, /hearings/h1/2026-12-01/submission/draft/changes,  unstructured-drafts.discard-draft-changes",
-        "GET,    /submissions/s1,                                   unstructured-drafts.get-submission-by-id",
+        "DELETE, /hearings/h1/2026-12-01/submission/draft,          unstructured-drafts.discard-draft-changes",
         "POST,   /hearings/h1/2026-12-01/submission/versions,       unstructured-drafts.submit-version",
         "GET,    /hearings/h1/2026-12-01/submission/versions,       unstructured-drafts.get-versions",
         "GET,    /hearings/h1/2026-12-01/submission/versions/2,     unstructured-drafts.get-version",
@@ -93,7 +92,8 @@ class ActionHeaderFilterTest {
         "GET,    /hearings/h1/2026-12-01/submission/draft",
         "GET,    /hearings/h1/submission",
         "GET,    /hearings/h1/2026-12-01/submission/versions/2/extra",
-        "DELETE, /submissions/s1"})
+        "DELETE, /hearings/h1/2026-12-01/submission/draft/changes",
+        "GET,    /submissions/s1"})
     void production_filter_should_give_no_action_to_a_method_and_path_outside_the_contract(final String method,
                                                                                          final String path)
             throws Exception {

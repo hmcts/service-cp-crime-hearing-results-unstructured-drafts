@@ -34,8 +34,7 @@ public record ActionRoute(Set<String> methods, Pattern path, String action) {
     public static final List<ActionRoute> ROUTES = List.of(
             route(GET, HEARING_DAY + "/submission", "unstructured-drafts.get-submission"),
             route("PUT", HEARING_DAY + "/submission/draft", "unstructured-drafts.save-draft"),
-            route("DELETE", HEARING_DAY + "/submission/draft/changes", "unstructured-drafts.discard-draft-changes"),
-            route(GET, "/submissions/" + SEGMENT, "unstructured-drafts.get-submission-by-id"),
+            route("DELETE", HEARING_DAY + "/submission/draft", "unstructured-drafts.discard-draft-changes"),
             route("POST", HEARING_DAY + "/submission/versions", "unstructured-drafts.submit-version"),
             route(GET, HEARING_DAY + "/submission/versions", "unstructured-drafts.get-versions"),
             route(GET, HEARING_DAY + "/submission/versions/" + SEGMENT, "unstructured-drafts.get-version"),

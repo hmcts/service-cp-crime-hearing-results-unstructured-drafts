@@ -12,7 +12,7 @@ sections 3 (API) and 4.9 (access).
 | | |
 |---|---|
 | Artefact | `uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts` |
-| Version | `0.0.1` (tag `v0.0.1`), set in `gradle/libs.versions.toml` as `api-unstructureddrafts` |
+| Version | `0.0.3` (tag `v0.0.3`), set in `gradle/libs.versions.toml` as `api-unstructureddrafts` |
 | Where from | the HMCTS Azure Artifacts feed `hmcts-lib` (already a build repository); also GitHub Packages |
 | Gradle | `apiSpec libs.api.unstructureddrafts` in `build.gradle`; `implementation` extends `apiSpec` |
 | Interfaces | `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`: `SubmissionApi`, `VersionsApi`, `SendStatusApi` |
@@ -45,8 +45,7 @@ usersgroups is unreachable (the authorisation filter then evaluates with an empt
 |---|---|---|---|
 | `SubmissionApi.getSubmission` | `GET /hearings/{hearingId}/{hearingDay}/submission` | `unstructured-drafts.get-submission` | "Send results to admin (CPR)" |
 | `SubmissionApi.saveDraft` | `PUT /hearings/{hearingId}/{hearingDay}/submission/draft` | `unstructured-drafts.save-draft` | "Send results to admin (CPR)" |
-| `SubmissionApi.discardDraftChanges` | `DELETE /hearings/{hearingId}/{hearingDay}/submission/draft/changes` | `unstructured-drafts.discard-draft-changes` | "Send results to admin (CPR)" |
-| `SubmissionApi.getSubmissionById` | `GET /submissions/{submissionId}` | `unstructured-drafts.get-submission-by-id` | "Send results to admin (CPR)" |
+| `SubmissionApi.discardDraftChanges` | `DELETE /hearings/{hearingId}/{hearingDay}/submission/draft` | `unstructured-drafts.discard-draft-changes` | "Send results to admin (CPR)" |
 | `VersionsApi.submitVersion` | `POST /hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.submit-version` | "Send results to admin (CPR)" |
 | `VersionsApi.getVersions` | `GET /hearings/{hearingId}/{hearingDay}/submission/versions` | `unstructured-drafts.get-versions` | "Send results to admin (CPR)" |
 | `VersionsApi.getVersion` | `GET /hearings/{hearingId}/{hearingDay}/submission/versions/{version}` | `unstructured-drafts.get-version` | "Send results to admin (CPR)" |
@@ -54,6 +53,23 @@ usersgroups is unreachable (the authorisation filter then evaluates with an empt
 | `SendStatusApi.getCourtListSendStatus` | `GET /send-status?courtCentreId=&date=&roomId=` | `unstructured-drafts.get-court-list-send-status` | any identified user |
 
 The LLD writes the version path parameter as `{n}`; the contract names it `{version}`.
+
+### Changes in 0.0.3 (from 0.0.1)
+
+- `discardDraftChanges` moved from `DELETE …/submission/draft/changes` to
+  `DELETE …/submission/draft`.
+- `getSubmissionById` (`GET /submissions/{submissionId}`) was removed, with its action
+  `unstructured-drafts.get-submission-by-id`.
+- One hearing per submission (CRA-216): the draft tree has no hearing level. `DraftContent` and
+  versions hold `cases` and `applications` directly (both required, at least one entry between
+  them, checked by the service), for the hearing in the path only.
+- Reason for use (CRA-485): save and submit carry `reasonForUse` (a reference data code); a version
+  returns its wording, and the previous reason when it changed. A missing or invalid reason is 422
+  (`REASON_REQUIRED`, `REASON_INVALID`), enforced by the service.
+- `announcedTime` documented as 24-hour `HH:mm` (`maxLength` 5).
+
+The service needed only the route, rule and test changes for the first two; the model changes
+reach the service when the operations are implemented.
 
 Headers in the contract: `CJSCPPUID` (required; the user, set by the IDAM gateway) and the optional
 `CPPCLIENTCORRELATIONID` on every operation, and `If-Match` (required, `428` when missing) on
@@ -72,11 +88,11 @@ Headers in the contract: `CJSCPPUID` (required; the user, set by the IDAM gatewa
   member (`2222…`) get 501, any other user gets 403 on the CPR operations and 501 on send-status.
   `ActionHeaderFilterTest` checks each contract path gets its LLD action.
 - `AuditConfigurationIT` starts the application with audit enabled against the real document (the
-  audit filter loads its 8 paths); the application would not start without it.
+  audit filter loads its 6 paths); the application would not start without it.
 - `./gradlew validateApiSpecVersions` (run by the release workflow) refuses a draft `X.Y.Z-<sha>`
   contract version in a release build.
 
-## Build notes for 0.0.1
+## Build notes (0.0.1 to 0.0.3)
 
 - The contract's POM lists `org.openapitools:openapi-generator-core` as a runtime dependency. It is
   only needed to generate the contract, so `build.gradle` excludes it.

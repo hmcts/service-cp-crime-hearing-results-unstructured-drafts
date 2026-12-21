@@ -39,8 +39,7 @@ class StubControllersIT {
     private static final String OTHER_USER = "33333333-3333-4333-8333-333333333333";
 
     private static final String HEARING_DAY = "/hearings/7f1c2a4e-0000-4000-8000-000000000001/2026-12-01";
-    private static final String DRAFT_CONTENT = "{\"hearings\":[{\"hearingId\":"
-            + "\"7f1c2a4e-0000-4000-8000-000000000001\",\"origin\":\"HEARING\",\"cases\":[],\"applications\":[]}]}";
+    private static final String DRAFT_CONTENT = "{\"cases\":[],\"applications\":[]}";
 
     static final WireMockServer WIREMOCK = new WireMockServer(options().dynamicPort()
             .usingFilesUnderDirectory("docker/wiremock"));
@@ -83,7 +82,7 @@ class StubControllersIT {
     @CsvSource({
         "GET,    /submission",
         "PUT,    /submission/draft",
-        "DELETE, /submission/draft/changes",
+        "DELETE, /submission/draft",
         "POST,   /submission/versions",
         "GET,    /submission/versions",
         "GET,    /submission/versions/2"})
@@ -93,14 +92,6 @@ class StubControllersIT {
         assertThat(call(method, HEARING_DAY + path, CPR_USER)).isEqualTo(501);
         assertThat(call(method, HEARING_DAY + path, SYSTEM_USER)).isEqualTo(501);
         assertThat(call(method, HEARING_DAY + path, OTHER_USER)).isEqualTo(403);
-    }
-
-    @ParameterizedTest
-    @CsvSource({CPR_USER + ",501", SYSTEM_USER + ",501", OTHER_USER + ",403"})
-    void callSubmissionById_by_each_user_should_answer_501_when_admitted_and_403_otherwise(final String user,
-                                                                                         final int status)
-            throws Exception {
-        assertThat(call("GET", "/submissions/5e440000-0000-4000-8000-000000000051", user)).isEqualTo(status);
     }
 
     @ParameterizedTest

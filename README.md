@@ -7,12 +7,12 @@ numbered versions.
 
 > **Status: service foundation, API contract and stub endpoints.** The repository has the HMCTS
 > Spring Boot build, security, audit, observability and CI/CD baseline, and imports API contract
-> 0.0.1. All nine contract operations are routed and authorised, and answer 501 Not Implemented
+> 0.0.3. All eight contract operations are routed and authorised, and answer 501 Not Implemented
 > until their behaviour lands (CRA-475).
 
 The REST contract lives in
 [api-cp-crime-hearing-results-unstructured-drafts](https://github.com/hmcts/api-cp-crime-hearing-results-unstructured-drafts).
-This service consumes release 0.0.1 through the `apiSpec` Gradle configuration and will implement
+This service consumes release 0.0.3 through the `apiSpec` Gradle configuration and will implement
 its generated interfaces (`uk.gov.hmcts.cp.unstructureddrafts.openapi.api`). See
 [docs/api-contract.md](docs/api-contract.md) for the operations and how to move to a new version.
 
@@ -26,7 +26,7 @@ The context path is `/unstructured-drafts`; the port is `4550`.
 | GET | `/actuator/info` | Build and git information |
 | GET | `/actuator/prometheus` | Metrics |
 
-The business endpoints are defined by the API contract (nine operations, listed in
+The business endpoints are defined by the API contract (eight operations, listed in
 [docs/api-contract.md](docs/api-contract.md)). Each is served by a stub controller that answers
 501 Not Implemented once authorisation admits the request.
 

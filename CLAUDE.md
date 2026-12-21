@@ -7,7 +7,7 @@ versions. The only caller is the hearing UI, through the IDAM gateway.
 
 **Current state: service foundation, API contract and stub endpoints.** Build, security, audit,
 observability, CI/CD, the Postgres schema (Flyway: `submission` and `submission_email`, LLD section
-2; no JPA entities yet) and the API contract 0.0.1 are in place. All nine operations are routed,
+2; no JPA entities yet) and the API contract 0.0.3 are in place. All eight operations are routed,
 authorised and served by stub controllers that answer 501 (CRA-475); no behaviour is implemented.
 
 ## Programme
@@ -30,7 +30,7 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
   on every business request
 - Database: PostgreSQL 17 + Flyway + Spring Data JPA (`ddl-auto: validate`). Database, user and
   schema are all `unstructured_drafts`; local compose `db` on `localhost:55433`
-- API contract: `uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts` 0.0.1 as
+- API contract: `uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts` 0.0.3 as
   `apiSpec` (see Contract Rule)
 - Audit: `cp-audit-filter-springboot` (Artemis), off unless `CP_UD_AUDIT_ENABLED=true`; it reads the
   contract's `openapi/openapi-spec.yml` from the classpath. Enabling it in an environment also needs
@@ -67,17 +67,17 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
 ## Contract Rule
 The REST contract is owned by `hmcts/api-cp-crime-hearing-results-unstructured-drafts` and
 imported as `apiSpec libs.api.unstructureddrafts` (version `api-unstructureddrafts` in
-`gradle/libs.versions.toml`, currently 0.0.1). Generated interfaces `SubmissionApi`, `VersionsApi`
+`gradle/libs.versions.toml`, currently 0.0.3). Generated interfaces `SubmissionApi`, `VersionsApi`
 and `SendStatusApi` in `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`, models in `.model`.
 - **Implement the generated interfaces** — never hand-write a controller signature or model the
   contract defines.
 - Contract changes are made in the api repo first, released, then picked up here by bumping the
   version. Release builds reject draft `X.Y.Z-<sha>` api versions (`validateApiSpecVersions`).
-- `ApiContractTest` pins the nine operations (LLD 3.2). When a contract change moves one, update the
+- `ApiContractTest` pins the eight operations (LLD 3.2). When a contract change moves one, update the
   test, `ActionRoute.ROUTES` and the Drools rule together.
 - Each interface has one controller. Implement an operation by overriding its method there; an
   operation not yet overridden answers the generated 501.
-- Keep the 0.0.1 build workarounds in `build.gradle` (generator excluded, Swagger annotations
+- Keep the contract build workarounds in `build.gradle` (generator excluded, Swagger annotations
   `compileOnly`) until a contract release fixes them; see `docs/api-contract.md`.
 
 ## Database Rules
