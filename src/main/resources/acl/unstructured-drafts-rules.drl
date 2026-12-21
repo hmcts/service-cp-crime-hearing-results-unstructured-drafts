@@ -50,16 +50,6 @@ then
   $o.setSuccess(true);
 end
 
-rule "Allow CPR – get-submission-by-id"
-when
-  $o: Outcome()
-  $a: Action(name == "unstructured-drafts.get-submission-by-id")
-  eval(userAndGroupProvider.isMemberOfAnyOfTheSuppliedGroups($a, PermissionConstants.SYSTEM_USERS)) or
-  eval(userAndGroupProvider.hasPermission($a, PermissionConstants.accessToUdsPermissions()))
-then
-  $o.setSuccess(true);
-end
-
 rule "Allow CPR – submit-version"
 when
   $o: Outcome()

@@ -25,8 +25,7 @@ class ApiContractTest {
     private static final Map<String, String> EXPECTED_OPERATIONS = Map.of(
         "getSubmission", "GET /hearings/{hearingId}/{hearingDay}/submission",
         "saveDraft", "PUT /hearings/{hearingId}/{hearingDay}/submission/draft",
-        "discardDraftChanges", "DELETE /hearings/{hearingId}/{hearingDay}/submission/draft/changes",
-        "getSubmissionById", "GET /submissions/{submissionId}",
+        "discardDraftChanges", "DELETE /hearings/{hearingId}/{hearingDay}/submission/draft",
         "submitVersion", "POST /hearings/{hearingId}/{hearingDay}/submission/versions",
         "getVersions", "GET /hearings/{hearingId}/{hearingDay}/submission/versions",
         "getVersion", "GET /hearings/{hearingId}/{hearingDay}/submission/versions/{version}",
