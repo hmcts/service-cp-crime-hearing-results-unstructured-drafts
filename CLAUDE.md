@@ -86,16 +86,16 @@ and `SendStatusApi` in `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`, models 
   `V1001__submission_and_submission_email.sql` while they had only reached STE, whose database
   was reset for it.
 - The data model is the LLD's (section 2), in `public`: `submission` (one row per draft or
-  version; `content` jsonb; `reason_for_use` code and `reason_for_use_text` wording, frozen on
-  submit; `announced_time` stored as the `HH:mm` text entered, since a save keeps whatever was
-  typed and submit checks it) and `submission_email` (one row per submitted version). Keep its
-  database rules: partial unique index for one DRAFT per (`hearing_id`, `hearing_day`); unique
-  (`submission_id`, `submission_version`), the FK target of `submission_email`, and unique
-  (`hearing_id`, `hearing_day`, `submission_version`), which also serves the hearing send status;
-  the DRAFT/SUBMITTED `submission_version` check.
+  version; `content` jsonb; `announced_time` TIME; `reason_for_use` code and
+  `reason_for_use_text` wording, frozen on submit) and `submission_email` (one row per submitted
+  version). Keep its database rules: partial unique indexes for one DRAFT per
+  (`hearing_id`, `hearing_day`) and per `submission_id`; unique (`submission_id`,
+  `submission_version`), the FK target of `submission_email`, and unique (`hearing_id`,
+  `hearing_day`, `submission_version`), which also serves the hearing send status; the
+  DRAFT/SUBMITTED `submission_version` check; lookup indexes on `submission_id` and on
+  (`hearing_id`, `hearing_day`, `submission_id`).
 - A SUBMITTED row is never updated. The service enforces it, not the database: every update is
   conditional on `status = 'DRAFT'` and the expected `row_version` (409 DRAFT_CHANGED otherwise).
-- `DatabaseIT` pins the columns and the `submission` indexes; change it with any migration.
 - Map jsonb with `@JdbcTypeCode(SqlTypes.JSON)`. Link the two tables by plain columns, not a JPA
   relationship.
 - The outbox and task tables belong to cp-task-manager, not to these migrations.
