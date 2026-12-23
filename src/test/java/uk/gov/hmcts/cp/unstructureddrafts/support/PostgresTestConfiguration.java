@@ -7,8 +7,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * A real Postgres for every Spring Boot test, at the version the LLD's data model was checked on.
- * {@link ServiceConnection} points the datasource at it; Flyway then creates the schema and runs
- * the migrations exactly as it does in a deployed environment. Import it with
+ * {@link ServiceConnection} points the datasource at it; Flyway then runs the migrations into the
+ * {@code public} schema exactly as it does in a deployed environment. Import it with
  * {@code @Import(PostgresTestConfiguration.class)}.
  */
 @TestConfiguration(proxyBeanMethods = false)
@@ -18,8 +18,7 @@ public class PostgresTestConfiguration {
     public static final String POSTGRES_IMAGE = "postgres:17-alpine";
 
     /**
-     * The database and user name, as in every environment (LLD section 9). The schema shares it, so
-     * the default search_path resolves to the service's schema here exactly as it does there.
+     * The database and user name, as in every environment (LLD section 9).
      */
     public static final String NAME = "unstructured_drafts";
 

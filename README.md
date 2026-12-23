@@ -50,9 +50,9 @@ The business endpoints are defined by the API contract (eight operations, listed
 
 PostgreSQL 17 with Flyway. The database and its user are named`unstructured_drafts` (LLD section 9).
 
-Migrations live in `src/main/resources/db/migration`. `V1000__init_schema.sql` sets up the schema;
-`V1001__submission.sql` and `V1002__submission_email.sql` add the tables of the LLD's data model
-(section 2).
+Migrations live in `src/main/resources/db/migration`. `V1001__submission_and_submission_email.sql`
+creates the two tables of the LLD data model (section 2), `submission` and `submission_email`, in
+the `public` schema.
 
 Locally, `docker compose up -d db` starts Postgres on `localhost:55433`:
 

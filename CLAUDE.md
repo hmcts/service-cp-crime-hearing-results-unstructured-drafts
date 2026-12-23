@@ -6,8 +6,8 @@ sitting day, save them as a draft, and send them to the courthouse admin inbox a
 versions. The only caller is the hearing UI, through the IDAM gateway.
 
 **Current state: service foundation, API contract and stub endpoints.** Build, security, audit,
-observability, CI/CD, the Postgres schema (Flyway: `submission` and `submission_email`, LLD section
-2; no JPA entities yet) and the API contract 0.0.3 are in place. All eight operations are routed,
+observability, CI/CD, the Postgres data model (Flyway
+`V1001`: `submission` and `submission_email`, LLD section 2; no JPA entities yet) and the API contract 0.0.3 are in place. All eight operations are routed,
 authorised and served by stub controllers that answer 501 (CRA-475); no behaviour is implemented.
 
 ## Programme
@@ -28,8 +28,8 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
 - Auth: `cp-auth-rules-filter` (Drools rules under `src/main/resources/acl/*.drl`) plus
   `ActionHeaderFilter`, which sets `CPP-ACTION` from `ActionRoute.ROUTES`; `CJSCPPUID` is required
   on every business request
-- Database: PostgreSQL 17 + Flyway + Spring Data JPA (`ddl-auto: validate`). Database, user and
-  schema are all `unstructured_drafts`; local compose `db` on `localhost:55433`
+- Database: PostgreSQL 17 + Flyway + Spring Data JPA (`ddl-auto: validate`). Database and user are
+  `unstructured_drafts`; tables in the `public` schema; local compose `db` on `localhost:55433`
 - API contract: `uk.gov.hmcts.cp:api-cp-crime-hearing-results-unstructured-drafts` 0.0.3 as
   `apiSpec` (see Contract Rule)
 - Audit: `cp-audit-filter-springboot` (Artemis), off unless `CP_UD_AUDIT_ENABLED=true`; it reads the
@@ -81,14 +81,23 @@ and `SendStatusApi` in `uk.gov.hmcts.cp.unstructureddrafts.openapi.api`, models 
   `compileOnly`) until a contract release fixes them; see `docs/api-contract.md`.
 
 ## Database Rules
-- Flyway owns the schema. Never change a migration once it is on `main`; add a new one.
-- The data model is the LLD's (section 2): `submission` (one row per draft or version; `content`
-  jsonb, `hearing_ids` uuid[]) and `submission_email`. Keep its database rules: partial unique
-  index for one DRAFT per `submission_id`; unique (`submission_id`, `number`) and (`hearing_id`,
-  `hearing_day`, `number`); the DRAFT/SUBMITTED number check; a trigger refusing updates to
-  SUBMITTED rows; a GIN index on `hearing_ids` queried with `@>`.
-- Map jsonb with `@JdbcTypeCode(SqlTypes.JSON)` and uuid[] with `@JdbcTypeCode(SqlTypes.ARRAY)`;
-  the send-status query is native SQL. Link the two tables by plain columns, not a JPA relationship.
+- Flyway owns the schema. Never change a migration once it is on `main`; add a new one
+  (`V1002__…` next). The one exception so far: the original V1000–V1002 were merged into
+  `V1001__submission_and_submission_email.sql` while they had only reached STE, whose database
+  was reset for it.
+- The data model is the LLD's (section 2), in `public`: `submission` (one row per draft or
+  version; `content` jsonb; `announced_time` TIME; `reason_for_use` code and
+  `reason_for_use_text` wording, frozen on submit) and `submission_email` (one row per submitted
+  version). Keep its database rules: partial unique indexes for one DRAFT per
+  (`hearing_id`, `hearing_day`) and per `submission_id`; unique (`submission_id`,
+  `submission_version`), the FK target of `submission_email`, and unique (`hearing_id`,
+  `hearing_day`, `submission_version`), which also serves the hearing send status; the
+  DRAFT/SUBMITTED `submission_version` check; lookup indexes on `submission_id` and on
+  (`hearing_id`, `hearing_day`, `submission_id`).
+- A SUBMITTED row is never updated. The service enforces it, not the database: every update is
+  conditional on `status = 'DRAFT'` and the expected `row_version` (409 DRAFT_CHANGED otherwise).
+- Map jsonb with `@JdbcTypeCode(SqlTypes.JSON)`. Link the two tables by plain columns, not a JPA
+  relationship.
 - The outbox and task tables belong to cp-task-manager, not to these migrations.
 - Store users by user ID only; never names or email addresses.
 
@@ -142,7 +151,7 @@ docker compose up -d
 curl http://localhost:4550/unstructured-drafts/actuator/health/readiness
 ```
 Local database: `localhost:55433`, database, user and password `unstructured_drafts`, schema
-`unstructured_drafts`. Change the schema only through a new Flyway migration, never by hand.
+`public`. Change the schema only through a new Flyway migration, never by hand.
 
 ## Conventions
 - Conventional Commits. Branches: `feat/…`, `fix/…`, `chore/…`, or `team/**` for shared team
