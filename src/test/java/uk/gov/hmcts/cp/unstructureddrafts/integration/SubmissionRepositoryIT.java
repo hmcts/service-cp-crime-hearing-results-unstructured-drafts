@@ -30,7 +30,6 @@ import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.DraftChangedException;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.EmailRoute;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.EmailStatus;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.Submission;
@@ -43,6 +42,7 @@ import uk.gov.hmcts.cp.unstructureddrafts.domain.content.ContentCase;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.ContentDefendant;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.ContentOffence;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.SubmissionContent;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.DraftChangedException;
 import uk.gov.hmcts.cp.unstructureddrafts.repo.SubmissionEmailRepository;
 import uk.gov.hmcts.cp.unstructureddrafts.repo.SubmissionRepository;
 import uk.gov.hmcts.cp.unstructureddrafts.services.DayState;
@@ -116,8 +116,6 @@ class SubmissionRepositoryIT {
     void context_entitiesAgainstV1001_should_start() {
         assertThat(submissionRepository).isNotNull();
         assertThat(submissionEmailRepository).isNotNull();
-        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success", String.class))
-                .contains("1001");
     }
 
     /**

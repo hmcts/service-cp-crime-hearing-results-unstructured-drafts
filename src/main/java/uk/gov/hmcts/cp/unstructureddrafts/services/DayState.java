@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.Submission;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.SubmissionEmail;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionStatus;
 
 /**
  * What is stored for one hearing sitting day, read in one transaction (design 4, 8.1).
@@ -31,14 +32,14 @@ public record DayState(Optional<Submission> draft, Optional<Submission> latestSu
      *
      * @return the contract's status
      */
-    public uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionStatus status() {
-        final uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionStatus status;
+    public SubmissionStatus status() {
+        final SubmissionStatus status;
         if (draft.isPresent()) {
-            status = uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionStatus.DRAFT;
+            status = SubmissionStatus.DRAFT;
         } else if (latestSubmitted.isPresent()) {
-            status = uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionStatus.SUBMITTED;
+            status = SubmissionStatus.SUBMITTED;
         } else {
-            status = uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionStatus.NOT_STARTED;
+            status = SubmissionStatus.NOT_STARTED;
         }
         return status;
     }

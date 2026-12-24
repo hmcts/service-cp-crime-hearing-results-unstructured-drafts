@@ -9,7 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.PreconditionRequiredException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.PreconditionRequiredException;
 
 /**
  * TS-101 and TS-102 (ADR-008): what an {@code If-Match} value means, and the form of an ETag.

@@ -3,7 +3,7 @@ package uk.gov.hmcts.cp.unstructureddrafts.util;
 import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.PreconditionRequiredException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.PreconditionRequiredException;
 
 /**
  * The draft's entity tag: the draft version as a strong, quoted ETag, and the {@code If-Match}

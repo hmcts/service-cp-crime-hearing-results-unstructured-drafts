@@ -1,15 +1,15 @@
-package uk.gov.hmcts.cp.unstructureddrafts.controllers.exception;
+package uk.gov.hmcts.cp.unstructureddrafts.exception;
 
 import java.io.Serial;
 
 /**
- * A dependency refused the user: 403 {@code DEPENDENCY_ACCESS_DENIED} (FR-027). The problem holds
- * nothing from the dependency.
+ * A dependency could not be reached in time: 503 {@code HEARING_UNAVAILABLE} for hearing,
+ * {@code DEPENDENCY_UNAVAILABLE} for any other (FR-027, FR-033).
  *
  * <p>The cause is kept for diagnosis but never returned or logged with its message: a dependency's
  * error can quote hearing data.</p>
  */
-public class DependencyAccessDeniedException extends RuntimeException {
+public class DependencyUnavailableException extends RuntimeException {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -21,7 +21,7 @@ public class DependencyAccessDeniedException extends RuntimeException {
      *
      * @param dependency the dependency concerned
      */
-    public DependencyAccessDeniedException(final Dependency dependency) {
+    public DependencyUnavailableException(final Dependency dependency) {
         this(dependency, null);
     }
 
@@ -31,8 +31,8 @@ public class DependencyAccessDeniedException extends RuntimeException {
      * @param dependency the dependency concerned
      * @param cause what the client saw, or {@code null}
      */
-    public DependencyAccessDeniedException(final Dependency dependency, final Throwable cause) {
-        super(dependency + " refused the user", cause);
+    public DependencyUnavailableException(final Dependency dependency, final Throwable cause) {
+        super(dependency + " is unavailable", cause);
         this.dependency = dependency;
     }
 

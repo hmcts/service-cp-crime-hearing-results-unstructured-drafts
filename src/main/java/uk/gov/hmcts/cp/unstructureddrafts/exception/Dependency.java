@@ -1,4 +1,4 @@
-package uk.gov.hmcts.cp.unstructureddrafts.controllers.exception;
+package uk.gov.hmcts.cp.unstructureddrafts.exception;
 
 /**
  * A service this one calls while handling a request; it decides which code a dependency failure

@@ -1,15 +1,15 @@
-package uk.gov.hmcts.cp.unstructureddrafts.controllers.exception;
+package uk.gov.hmcts.cp.unstructureddrafts.exception;
 
 import java.io.Serial;
 
 /**
- * A dependency could not be reached in time: 503 {@code HEARING_UNAVAILABLE} for hearing,
- * {@code DEPENDENCY_UNAVAILABLE} for any other (FR-027, FR-033).
+ * A dependency answered with an error or an unusable response: 502 {@code DEPENDENCY_FAILED}
+ * (FR-027, FR-033).
  *
  * <p>The cause is kept for diagnosis but never returned or logged with its message: a dependency's
  * error can quote hearing data.</p>
  */
-public class DependencyUnavailableException extends RuntimeException {
+public class DependencyFailedException extends RuntimeException {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -21,7 +21,7 @@ public class DependencyUnavailableException extends RuntimeException {
      *
      * @param dependency the dependency concerned
      */
-    public DependencyUnavailableException(final Dependency dependency) {
+    public DependencyFailedException(final Dependency dependency) {
         this(dependency, null);
     }
 
@@ -31,8 +31,8 @@ public class DependencyUnavailableException extends RuntimeException {
      * @param dependency the dependency concerned
      * @param cause what the client saw, or {@code null}
      */
-    public DependencyUnavailableException(final Dependency dependency, final Throwable cause) {
-        super(dependency + " is unavailable", cause);
+    public DependencyFailedException(final Dependency dependency, final Throwable cause) {
+        super(dependency + " failed", cause);
         this.dependency = dependency;
     }
 

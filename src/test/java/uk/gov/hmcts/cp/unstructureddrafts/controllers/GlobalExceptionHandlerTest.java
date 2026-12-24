@@ -47,14 +47,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.Dependency;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.DependencyAccessDeniedException;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.DependencyFailedException;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.DependencyUnavailableException;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.DraftChangedException;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.InvalidDraftException;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.PreconditionRequiredException;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.RulesFailedException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.Dependency;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.DependencyAccessDeniedException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.DependencyFailedException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.DependencyUnavailableException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.DraftChangedException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.InvalidDraftException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.PreconditionRequiredException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.RulesFailedException;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.RuleError;
 
 /**

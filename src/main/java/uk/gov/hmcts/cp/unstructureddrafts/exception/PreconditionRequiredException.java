@@ -1,4 +1,4 @@
-package uk.gov.hmcts.cp.unstructureddrafts.controllers.exception;
+package uk.gov.hmcts.cp.unstructureddrafts.exception;
 
 import java.io.Serial;
 

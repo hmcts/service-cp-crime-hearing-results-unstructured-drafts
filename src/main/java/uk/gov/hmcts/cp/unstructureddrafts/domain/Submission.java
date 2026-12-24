@@ -17,6 +17,7 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
 import org.hibernate.annotations.JdbcType;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -41,34 +42,42 @@ import uk.gov.hmcts.cp.unstructureddrafts.domain.content.SubmissionContent;
  * save: the writer only loads the day's DRAFT row.</p>
  *
  * <p>The two tables are linked by plain columns, not a JPA relationship. Users are stored by ID only.
- * {@link #toString()} prints IDs only, never content or reason wording.</p>
+ * {@code toString()} prints only the fields marked {@code @ToString.Include} (IDs, status and
+ * versions), never content or reason wording (NFR-001): a new field stays out until it is marked.</p>
  */
 @Getter
 @Setter
+@ToString(onlyExplicitlyIncluded = true)
 @Entity
 @Table(name = "submission")
 public class Submission implements Persistable<UUID> {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
+    @ToString.Include
     private UUID id;
 
     @Column(name = "submission_id", nullable = false, updatable = false)
+    @ToString.Include
     private UUID submissionId;
 
     @Column(name = "hearing_id", nullable = false, updatable = false)
+    @ToString.Include
     private UUID hearingId;
 
     @Column(name = "hearing_day", nullable = false, updatable = false)
+    @ToString.Include
     private LocalDate hearingDay;
 
     /** Null while DRAFT, set once SUBMITTED ({@code chk_sub_status_version}). */
     @Column(name = "submission_version")
+    @ToString.Include
     private Integer submissionVersion;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "status", nullable = false, columnDefinition = "submission_status_enum")
+    @ToString.Include
     private SubmissionStatus status;
 
     @Column(name = "based_on_id", updatable = false)
@@ -83,6 +92,7 @@ public class Submission implements Persistable<UUID> {
      */
     @Version
     @Column(name = "row_version", nullable = false)
+    @ToString.Include
     private Integer rowVersion = 0;
 
     @Enumerated(EnumType.STRING)
@@ -152,12 +162,5 @@ public class Submission implements Persistable<UUID> {
     @PostPersist
     protected void markPersisted() {
         newRow = false;
-    }
-
-    @Override
-    public String toString() {
-        return "Submission[id=" + id + ", submissionId=" + submissionId + ", hearingId=" + hearingId
-                + ", hearingDay=" + hearingDay + ", status=" + status + ", submissionVersion=" + submissionVersion
-                + ", rowVersion=" + rowVersion + "]";
     }
 }

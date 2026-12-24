@@ -13,11 +13,11 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import uk.gov.hmcts.cp.unstructureddrafts.controllers.exception.DraftChangedException;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.Submission;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.SubmissionPriority;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.SubmissionStatus;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.SubmissionContent;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.DraftChangedException;
 import uk.gov.hmcts.cp.unstructureddrafts.repo.SubmissionRepository;
 
 /**
