@@ -23,8 +23,10 @@ import uk.gov.hmcts.cp.unstructureddrafts.domain.content.ContentOffence;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.SubmissionContent;
 
 /**
- * The hearing check (LLD 4.2, design 9, ADR-006): reads the hearing as the user and removes from a
- * draft tree anything the hearing does not hold. The tree must be the hearing's or a subset of it;
+ * The hearing check (LLD 4.2, design 9, ADR-006): reads the hearing as the user, then removes from a
+ * draft tree anything the hearing does not hold. The caller reads the hearing first ({@link #hearing}),
+ * so a refused or missing hearing stops the request before the database is read, then checks the
+ * tree ({@link #check}): on load the stored draft, on save the tree the UI sent. The tree must be the hearing's or a subset of it;
  * whatever the hearing holds beyond the tree is fine and is never added. Nothing is refused: what
  * is not in the hearing is removed and logged. The same check runs on load (stored tree) and save
  * (the tree the UI sent), so a load after a save shows exactly what the save stored.
@@ -53,20 +55,29 @@ public class HearingCheckService {
     }
 
     /**
-     * Reads the hearing as the user and checks the tree against it.
+     * Reads the hearing as the user: the one hearing call of a load or a save (FR-020).
      *
      * @param hearingId the hearing
-     * @param hearingDay the sitting day (for the logs)
      * @param userId the caller, whom hearing is called as
-     * @param content the tree to check
-     * @param operation load or save (for the logs and the counter)
-     * @return the hearing and the checked tree, or empty when hearing does not know the hearing (the
-     *         caller answers: load 502, save 422)
+     * @return what the hearing holds, or empty when hearing does not know the hearing (the caller
+     *         answers: load 502, save 422)
      */
-    public Optional<Result> check(final UUID hearingId, final LocalDate hearingDay, final String userId,
-                                  final SubmissionContent content, final Operation operation) {
-        return hearingClient.getHearing(hearingId, userId)
-                .map(hearing -> new Check(hearing, hearingId, hearingDay, operation).run(content));
+    public Optional<HearingSnapshot> hearing(final UUID hearingId, final String userId) {
+        return hearingClient.getHearing(hearingId, userId);
+    }
+
+    /**
+     * Checks a tree against the hearing read by {@link #hearing}; makes no call and writes nothing.
+     *
+     * @param hearing what the hearing holds
+     * @param hearingDay the sitting day (for the logs)
+     * @param content the tree to check: the stored draft on load, the UI's tree on save
+     * @param operation load or save (for the logs and the counter)
+     * @return the checked tree and what was removed
+     */
+    public Result check(final HearingSnapshot hearing, final LocalDate hearingDay, final SubmissionContent content,
+                        final Operation operation) {
+        return new Check(hearing, hearingDay, operation).run(content);
     }
 
     /**
@@ -100,12 +111,10 @@ public class HearingCheckService {
     /**
      * The outcome of a check.
      *
-     * @param hearing what the hearing holds, for the caller's other checks (Magistrates', sitting
-     *        day, court centre and room)
-     * @param content the checked tree, to store or return
+     * @param content the checked tree, to store (save) or return (load)
      * @param removals how many items were removed or unselected, by kind
      */
-    public record Result(HearingSnapshot hearing, SubmissionContent content, Map<Kind, Integer> removals) {
+    public record Result(SubmissionContent content, Map<Kind, Integer> removals) {
     }
 
     /** One run of the check, holding what it needs for the logs. */
@@ -117,10 +126,9 @@ public class HearingCheckService {
         private final Operation operation;
         private final Map<Kind, Integer> removals = new EnumMap<>(Kind.class);
 
-        private Check(final HearingSnapshot hearing, final UUID hearingId, final LocalDate hearingDay,
-              final Operation operation) {
+        private Check(final HearingSnapshot hearing, final LocalDate hearingDay, final Operation operation) {
             this.hearing = hearing;
-            this.hearingId = hearingId;
+            this.hearingId = hearing.hearingId();
             this.hearingDay = hearingDay;
             this.operation = operation;
         }
@@ -149,7 +157,7 @@ public class HearingCheckService {
 
             log.info("Hearing check hearingId={} hearingDay={} operation={} removals={}", hearingId, hearingDay,
                     operation, removals);
-            return new Result(hearing,
+            return new Result(
                     new SubmissionContent(content.schemaVersion(), content.announcedTime(), cases, applications),
                     Map.copyOf(removals));
         }

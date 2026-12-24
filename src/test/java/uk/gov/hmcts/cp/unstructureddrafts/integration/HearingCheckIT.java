@@ -32,6 +32,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot.DayLocation;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.ContentApplication;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.ContentCase;
@@ -93,15 +94,16 @@ class HearingCheckIT {
                 List.of(new ContentApplication(BREACH_APPLICATION, "SYNTH-TITLE", MASTER_DEFENDANT_1,
                         List.of(CASE_1, CASE_3), "SYNTH-TEXT", List.of(offence(CASE_3_OFFENCE)))));
 
-        final Result result = hearingCheckService.check(HEARING, DAY, USER, draft, Operation.SAVE).orElseThrow();
+        final HearingSnapshot hearing = hearingCheckService.hearing(HEARING, USER).orElseThrow();
+        final Result result = hearingCheckService.check(hearing, DAY, draft, Operation.SAVE);
 
         assertThat(result.content()).isEqualTo(new SubmissionContent(1, "10:30", List.of(
                 kase(CASE_1, defendant(CASE_1_DEFENDANT, offence(CASE_1_OFFENCE))),
                 kase(CASE_3, defendant(CASE_3_DEFENDANT, offence(CASE_3_OFFENCE)))),
                 draft.applications()));
         assertThat(result.removals()).isEqualTo(Map.of(Kind.OFFENCE, 1, Kind.CASE, 1));
-        assertThat(result.hearing().magistrates()).isTrue();
-        assertThat(result.hearing().sittingDays()).containsEntry(DAY, new DayLocation(COURT_CENTRE, COURT_ROOM));
+        assertThat(hearing.magistrates()).isTrue();
+        assertThat(hearing.sittingDays()).containsEntry(DAY, new DayLocation(COURT_CENTRE, COURT_ROOM));
         WIREMOCK.verify(exactly(1), getRequestedFor(urlPathEqualTo(HEARING_URL))
                 .withHeader("CJSCPPUID", equalTo(USER))
                 .withHeader("Accept", equalTo("application/vnd.hearing.get.hearing+json")));

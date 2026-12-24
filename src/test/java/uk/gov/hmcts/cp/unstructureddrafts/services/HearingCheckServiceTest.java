@@ -2,6 +2,7 @@ package uk.gov.hmcts.cp.unstructureddrafts.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.cp.unstructureddrafts.support.HearingFixture.BREACH_APPLICATION;
 import static uk.gov.hmcts.cp.unstructureddrafts.support.HearingFixture.CASE_1;
@@ -63,7 +64,6 @@ class HearingCheckServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(hearingClient.getHearing(HEARING, USER)).thenReturn(Optional.of(SNAPSHOT));
         logs.start();
         logger().addAppender(logs);
     }
@@ -74,7 +74,7 @@ class HearingCheckServiceTest {
     }
 
     @Test
-    void check_treeAsInHearing_should_keepEverythingAndReturnTheHearing() {
+    void check_treeAsInHearing_should_keepEverything() {
         final SubmissionContent tree = content(List.of(case1(), case2(), case3()),
                 List.of(breach(offence(CASE_3_OFFENCE)), other()));
 
@@ -82,7 +82,7 @@ class HearingCheckServiceTest {
 
         assertThat(result.content()).isEqualTo(tree);
         assertThat(result.removals()).isEmpty();
-        assertThat(result.hearing()).isSameAs(SNAPSHOT);
+        verifyNoInteractions(hearingClient);
     }
 
     @Test
@@ -94,10 +94,17 @@ class HearingCheckServiceTest {
     }
 
     @Test
-    void check_hearingNotFound_should_returnEmpty() {
+    void read_hearingFound_should_returnTheClientsSnapshot() {
+        when(hearingClient.getHearing(HEARING, USER)).thenReturn(Optional.of(SNAPSHOT));
+
+        assertThat(service.hearing(HEARING, USER)).containsSame(SNAPSHOT);
+    }
+
+    @Test
+    void read_hearingNotFound_should_returnEmpty() {
         when(hearingClient.getHearing(HEARING, USER)).thenReturn(Optional.empty());
 
-        assertThat(service.check(HEARING, DAY, USER, content(List.of(case1()), List.of()), Operation.LOAD)).isEmpty();
+        assertThat(service.hearing(HEARING, USER)).isEmpty();
     }
 
     @Test
@@ -276,7 +283,7 @@ class HearingCheckServiceTest {
     }
 
     private Result check(final SubmissionContent tree) {
-        return service.check(HEARING, DAY, USER, tree, Operation.SAVE).orElseThrow();
+        return service.check(SNAPSHOT, DAY, tree, Operation.SAVE);
     }
 
     private static Logger logger() {

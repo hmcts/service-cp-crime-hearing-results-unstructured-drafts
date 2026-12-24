@@ -319,7 +319,7 @@ review). **New** unless marked *changed*.
 | `services/SubmissionQueryService` | `@Transactional(readOnly = true)` `currentState(hearingId, day)` → `DayState` (draft row, latest SUBMITTED row, its `submission_email` row, `basedOnVersion`) | FR-002 to FR-005 |
 | `services/SubmissionWriter` | `@Transactional` `save(…, expectedRowVersion)`: for a first save, `EntityManager.persist` of a new draft with `rowVersion` 1, then flush; otherwise load the managed draft (status `DRAFT`), compare `rowVersion` with `If-Match`, apply values, flush (`@Version` check). Returns the new `row_version` or throws `DraftChangedException` | FR-013 to FR-017 |
 | `services/DayState` | Record: `Optional<Submission> draft`, `Optional<Submission> latestSubmitted`, `Optional<SubmissionEmail> latestEmail`, `Integer basedOnVersion`; derives `status()` and `currentVersion()` | FR-002 to FR-004, FR-012 |
-| `services/HearingCheckService` | The one hearing check helper (CRA-498): `check(hearingId, hearingDay, userId, SubmissionContent, Operation)` calls `HearingClient` as the user and applies the LLD §4.2 algorithm (§9); returns `Optional<Result(hearing snapshot, checked content, removals by kind)>`, empty when hearing does not know the hearing. Nested `Operation` (`LOAD`, `SAVE`) and `Kind` enums | FR-020 to FR-024 |
+| `services/HearingCheckService` | The one hearing check helper (CRA-498): two steps, called in this order by `SubmissionService`: `hearing(hearingId, userId)` calls `HearingClient` as the user and returns `Optional<HearingSnapshot>` (empty when hearing does not know the hearing), before any database read; `check(snapshot, hearingDay, SubmissionContent, Operation)` applies the LLD §4.2 algorithm (§9) with no call and no write, and returns `Result(checked content, removals by kind)`. Nested `Operation` (`LOAD`, `SAVE`) and `Kind` enums | FR-020 to FR-024 |
 | `services/DraftStructureValidator` | The `if`/`then`/`contains` rules the generated code does not enforce (400) | FR-029 |
 | `services/DraftRulesValidator` | Collects 422 `RuleError`s: `HEARING_DAY_NOT_FOUND`, `NOT_MAGISTRATES_HEARING`, `TEXT_TOO_LONG` (with field paths), `REASON_REQUIRED` | FR-013, FR-030, FR-031, FR-034 |
 | `services/ReasonForUseService` | Exemption, switch, reference data call, `REASON_INVALID`, wording for `reason_for_use_text` | FR-032, FR-033 |
@@ -573,9 +573,9 @@ Logged at WARN with hearing ID, outcome and HTTP status only; never the response
 | Step | What | Outcome on failure |
 |---|---|---|
 | L1 | Filters; binding of `hearingId` (UUID) and `hearingDay` (ISO date) | 401/403 (filters); 400 `INVALID_REQUEST` |
-| L2 | `HearingClient.getHearing(hearingId, caller)` | 403 / 502 / 503; not found → 502 `DEPENDENCY_FAILED` (ADR-004) |
+| L2 | `HearingCheckService.hearing(hearingId, caller)` (the client call; the snapshot is held for L4 and L5) | 403 / 502 / 503; not found → 502 `DEPENDENCY_FAILED` (ADR-004) |
 | L3 | `SubmissionQueryService.currentState(hearingId, hearingDay)` | — |
-| L4 | If a draft (or, dormant, latest version) exists: its content goes through `HearingCheckService.check(…, LOAD)` (L2's hearing call is that check's call); removals logged; **nothing written** (FR-007, AC-007) | — |
+| L4 | If a draft (or, dormant, latest version) exists: its content goes through `HearingCheckService.check(snapshot from L2, hearingDay, content, LOAD)` (no second call); removals logged; **nothing written** (FR-007, AC-007) | — |
 | L5 | `SubmissionStateAssembler` (§10) | — |
 | L6 | `200`, `ETag: "<draftVersion>"` | — |
 
@@ -589,11 +589,11 @@ No reference data call on load (NFR-002).
 | S2 | Binding: `If-Match` absent → `MissingRequestHeaderException` → **428**; path or body malformed → 400 | 428 `PRECONDITION_REQUIRED`; 400 | FR-011, FR-028; AC-011, AC-035 |
 | S3 | `EntityTags.parseIfMatch` (blank → 428; unusable value → "never matches") | 428 | FR-011, ADR-008 |
 | S4 | `DraftStructureValidator` on the tree **as sent** | 400 `INVALID_REQUEST` | FR-029, AC-036 |
-| S5 | `HearingClient.getHearing` as the user | 403 / 502 / 503; empty → recorded as `HEARING_DAY_NOT_FOUND` for S7 | FR-020, FR-027; AC-024, AC-033, AC-034 |
+| S5 | `HearingCheckService.hearing` as the user | 403 / 502 / 503; empty → recorded as `HEARING_DAY_NOT_FOUND` for S7 | FR-020, FR-027; AC-024, AC-033, AC-034 |
 | S6 | `currentState`; compare If-Match with `currentVersion()` (`0` / draft `row_version` / latest version `row_version`) | 409 `DRAFT_CHANGED` (+ `updatedBy`/`updatedAt` when a row exists) | FR-012; AC-012, AC-013 |
 | S7 | `DraftRulesValidator`: `HEARING_DAY_NOT_FOUND` (no snapshot, or the day does not sit — **every** save, §4.2 "a request fails only when the hearing no longer sits that day"); `NOT_MAGISTRATES_HEARING` (first save only, snapshot present); `TEXT_TOO_LONG` per field on the tree as sent; `REASON_REQUIRED`; then `ReasonForUseService` for `REASON_INVALID` | collected | FR-013, FR-030, FR-031, FR-032 |
 | S8 | Any errors from S7 → one 422 `RULES_FAILED` with all of them | 422 | FR-034, AC-043 |
-| S9 | `HearingCheckService.check(…, SAVE)` on the request content (S-step hearing call and filter in one); removals logged | — | FR-021 to FR-024 |
+| S9 | `HearingCheckService.check(snapshot from S5, hearingDay, request content, SAVE)` (no second call); removals logged | — | FR-021 to FR-024 |
 | S10 | Court centre and room for the day (ADR-005); `AnnouncedTimes.parse` | 502 when no room | FR-013, FR-036 |
 | S11 | `SubmissionWriter`: persist (first save, or dormant after-submit) or update of the managed entity (`@Version`) | 409 on unique index or optimistic lock failure | FR-013 to FR-017; AC-014, AC-017 |
 | S12 | Assemble from the written values + snapshot + the latest version read in S6 (no second read) | — | FR-010, AC-019 |

@@ -68,7 +68,7 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
 | `controllers/` | `SubmissionController`, `VersionsController`, `SendStatusController`: implement the generated interfaces (stubs, 501); `GlobalExceptionHandler` answers every error as a contract problem (`application/problem+json`) |
 | `exception/` | The exceptions services and utilities throw; `GlobalExceptionHandler` maps them to status and code |
 | `domain/`, `domain/content/`, `repo/` | JPA entities `Submission` (`@Version` on `row_version`, jsonb `content` as the records in `domain/content`) and `SubmissionEmail`, and their repositories |
-| `services/` | `SubmissionQueryService` (read-only transaction), `SubmissionWriter` (one write transaction, 409 on conflict), `DayState`, `HearingCheckService` (calls hearing as the user, removes what the hearing does not hold, logs IDs only) |
+| `services/` | `SubmissionQueryService` (read-only transaction), `SubmissionWriter` (one write transaction, 409 on conflict), `DayState`, `HearingCheckService` (`hearing(…)` reads the hearing as the user, called before the database; `check(…)` removes what the hearing does not hold, logs IDs only) |
 | `clients/`, `http/` | CP context API clients as CDKS: `clients/common/CQRSClientProperties`, `clients/config/ClientsConfig` (beans registered once), `clients/hearing/` (`HearingClient`, DTO subset `HearingResponse`, `HearingSnapshot`, `HearingDtoMapper`); the HTTP stack and correlation interceptor |
 | `controllers/accesscontrol/PermissionConstants` | The usersgroups permission and group names the rules check |
 | `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |

@@ -417,8 +417,8 @@ ADR-006 (all eight decisions), ADR-004 (not found never read as empty), ADR-012 
 9 (all), 17 (logging and counters), 18 (`HearingCheckServiceTest`).
 
 ### Files touched
-`services/HearingCheckService.java` (one class: `check(hearingId, hearingDay, userId, content, Operation)` →
-`Optional<Result>`, with nested `Result`, `Operation` and `Kind`), `domain/content/*` (read only),
+`services/HearingCheckService.java` (one class: `hearing(hearingId, userId)` → `Optional<HearingSnapshot>`, called
+first, then `check(snapshot, hearingDay, content, Operation)` → `Result`; nested `Result`, `Operation` and `Kind`), `domain/content/*` (read only),
 `src/test/java/**` (`HearingCheckServiceTest` with the log-capture and counter test, `integration/HearingCheckIT`
 against the WireMock stub).
 

@@ -614,8 +614,8 @@ off) with the WireMock base URL, connect and read 500 ms.
 - Refs: FR-021, FR-019 · ADR-006 · Tier: unit
 - **Given** all three cases with their offences, the breach with its cloned offence and the other
   application **Then** the output equals the input (order included), `removals` is empty and the
-  result carries the hearing.
-- Test: `HearingCheckServiceTest.check_treeAsInHearing_should_keepEverythingAndReturnTheHearing`
+  check makes no hearing call.
+- Test: `HearingCheckServiceTest.check_treeAsInHearing_should_keepEverything`
 - To be proven by: record equality.
 
 **TS-321 — A case not in the hearing is removed with everything under it, and its applications**
@@ -707,10 +707,11 @@ off) with the WireMock base URL, connect and read 500 ms.
 **TS-332 — The check never adds items; hearing not found is not "everything removed"**
 - Refs: FR-022 · ADR-006 (decision 7), ADR-012, ADR-004 · Tier: unit
 - **Given** case 2 with defendant A and one offence only **Then** the output equals the input
-  (nothing of the hearing added); **given** the client returns empty **then** the check returns empty
-  (the caller answers 502 or 422).
+  (nothing of the hearing added); **given** the client returns empty **then** `hearing(…)` returns empty
+  and no check runs (the caller answers 502 or 422); found, it returns the client's snapshot.
 - Test: `HearingCheckServiceTest.check_subsetOfHearing_should_addNothing`;
-  `HearingCheckServiceTest.check_hearingNotFound_should_returnEmpty`
+  `HearingCheckServiceTest.read_hearingNotFound_should_returnEmpty`;
+  `HearingCheckServiceTest.read_hearingFound_should_returnTheClientsSnapshot`
 - To be proven by: record equality; `isEmpty()`.
 
 **TS-333 — Order is kept through removals**
@@ -735,7 +736,7 @@ off) with the WireMock base URL, connect and read 500 ms.
 - Refs: AC-024, AC-026, AC-027 · FR-020 to FR-022 · ADR-011 · Tier: IT
 - **Given** the application context (`application-clients.yml`, `ClientsConfig`, the pooled HTTP
   stack) pointed at WireMock with `hearing-magistrates.json`, and a tree with case 1 (its offence and
-  `UNKNOWN`), an unknown case, case 3 and the breach **When** `check(H1, 2026-08-13, 1111…, tree, SAVE)`
+  `UNKNOWN`), an unknown case, case 3 and the breach **When** `hearing(H1, 1111…)` then `check(snapshot, 2026-08-13, tree, SAVE)`
   **Then** the unknown offence and case are removed, the rest (the breach included) kept; the hearing
   is Magistrates' and sits on 2026-08-13 with its court centre and room; exactly one request with
   `CJSCPPUID: 1111…` and the vendor `Accept`.
