@@ -93,7 +93,6 @@ another top-level directory. "Tier": **unit** (no Spring context, Mockito/Assert
 | unit | `services/DayStateTest.java` | new | 2 |
 | unit | `clients/hearing/mapper/HearingDtoMapperTest.java` | new | 3 |
 | unit | `services/HearingCheckServiceTest.java` | new | 3 |
-| unit | `http/CorrelationIdInterceptorTest.java` | new | 3 |
 | unit | `services/SubmissionStateAssemblerTest.java` | new | 4 |
 | unit | `services/mapper/DraftMapperTest.java` | new | 4 |
 | unit | `services/mapper/VersionSummaryMapperTest.java` | new | 4 |
@@ -104,7 +103,9 @@ another top-level directory. "Tier": **unit** (no Spring context, Mockito/Assert
 | unit | `services/DraftRulesValidatorTest.java` | new | 5 |
 | unit | `services/mapper/DraftContentMapperTest.java` | new | 5 |
 | unit | `services/SubmissionServiceTest.java` (order of checks, mocks) | new | 5 |
-| client | `clients/hearing/HearingClientImplTest.java` | new | 3 |
+| client | `clients/hearing/HearingClientImplTest.java` (also the correlation ID, TS-308) | new | 3 |
+| IT | `integration/HearingCheckIT.java` | new | 3 |
+| support | `support/HearingFixture.java` (IDs of `hearing-magistrates.json`) | new | 3 |
 | client | `clients/referencedata/ReferenceDataClientImplTest.java` | new | 6 |
 | IT | `integration/SubmissionRepositoryIT.java` | new | 2 |
 | IT | `integration/GetSubmissionIT.java` | new | 4 |
@@ -144,6 +145,15 @@ through the `WireMockServer` API at a higher priority, so the files stay a worki
 
 ### 2.2 IDs used in the hearing fixtures
 
+> **Update (CRA-497, 2026-12-24).** `hearing-magistrates.json` (H1) is now the SIT sample answer
+> with synthetic personal values, as the requester asked, so the ITs run on the real structure. Its
+> IDs are named in `support/HearingFixture` and described with the Story 3A/3B specs (§3). The
+> symbols in the table below are the synthetic shapes the later stories still need beyond the
+> sample (a second sitting day, a defendant that is an organisation, a case with only an SPI
+> reference, a cloned offence under `courtApplicationCases[].offences`). Stories 4, 5 and 7 either
+> use the sample's IDs from `HearingFixture` where they fit, or add a body of their own (a separate
+> hearing ID) for a shape the sample lacks; they record which in their PR.
+
 | Symbol | UUID | Meaning |
 |---|---|---|
 | H1 | `7f1c2a4e-0000-4000-8000-000000000001` | Magistrates' hearing (the ID `StubControllersIT` and `container-smoke.sh` already use) |
@@ -177,7 +187,7 @@ Matched on `urlPath` `/hearing-query-api/query/api/rest/hearing/hearings/<id>`, 
 
 | Mapping / body file | Hearing ID | Answer | Used by |
 |---|---|---|---|
-| `hearing-magistrates.json` | H1 | 200; `jurisdictionType` `MAGISTRATES`; `courtCentre {CCH, CRH}`; `hearingDays`: `2026-12-01T10:00:00.000Z` (`isCancelled` false, CC1/CR1), `2026-12-02T10:00:00.000Z` (no `courtCentreId`/`courtRoomId`); cases C1 (D1: O11, O12, O13; D2: O21), C2 (D3: O31); applications A1, A2 as §2.2 | most ITs |
+| `hearing-magistrates.json` | H1 | 200; the SIT sample answer with synthetic personal values (design §6.3, §16): `MAGISTRATES`; 2026-08-13 sitting with its court centre and room; three cases, two applications (`HearingFixture`). **The only hearing stub file from CRA-497**; the rows below are added by the story whose IT first needs them | `HearingCheckIT`; most later ITs |
 | `hearing-crown.json` | `…000000000002` | 200; `CROWN`; 2026-12-01 sitting, CC1/CR1; case C1 with D1/O11 | TS-411, TS-505, TS-506, TS-518, TS-519 |
 | `hearing-not-sitting.json` | `…000000000003` | 200; `MAGISTRATES`; 2026-12-01 `isCancelled: true`, 2026-12-05 sitting; case C1 with D1/O11 | TS-406, TS-407, TS-507, TS-517 |
 | `hearing-not-found.json` | `…000000000004` | 200, body `{}` | TS-408, TS-508 |
@@ -195,12 +205,11 @@ Per-test variants (WireMock API, priority 1, reset after each test): H1 without 
 `400`, `502`, `503` with `Retry-After: 1`, and `"fault": "CONNECTION_RESET_BY_PEER"` (client tier,
 TS-306, TS-307); `hearing` object without `id` (TS-307).
 
-**Deliberate difference from design §16:** §16 describes H1's breach application with two cloned
-offences under `courtApplicationCases[].offences`. The sample response (design §6.3) put the
-breach's cloned offence in `courtOrder.courtOrderOffences[].offence`, with **the same offence ID
-as an offence under a case defendant**. H1 therefore carries both shapes: A1 as the sample (O21 in
-`courtOrder`, shared with D2's O21) and A2 under `courtApplicationCases[].offences` (O91), so both
-cloned-offence locations of ADR-006 decision 1 are exercised.
+**Breach application shapes:** the sample puts the breach's cloned offence in
+`courtOrder.courtOrderOffences[].offence`, with **the same offence ID as an offence under a case
+defendant** (case 3's), and its other application has no cloned offences. The
+`courtApplicationCases[].offences` location is covered by the mapper's unit tests (TS-314) and, if a
+later IT needs it end to end, by a body of that story's own.
 
 ### 2.4 Reference data stubs (reasons for use)
 
@@ -457,251 +466,281 @@ primary proof sits; a second tier is named when the scenario needs both.
 ### Story 3 — Hearing client and the hearing check
 **Jira: [CRA-497](https://hmcts.atlassian.net/browse/CRA-497) (Story 3A), [CRA-498](https://hmcts.atlassian.net/browse/CRA-498) (Story 3B)**
 
+#### Fixture for Stories 3A and 3B
+
+These tests use `hearing-magistrates.json`, the SIT sample with synthetic personal values (§2.3),
+through `support/HearingFixture`: H1 sitting on 2026-08-13 (`DAY`); case 1 with one defendant
+whose `id` differs from its master defendant M1 (`CASE_1`, `CASE_1_DEFENDANT`, `CASE_1_OFFENCE`);
+case 2 with defendants A and B (`CASE_2`, `CASE_2_DEFENDANT_A`/`_B` and an offence each); case 3
+whose defendant is M1 itself (`CASE_3`, `CASE_3_DEFENDANT`, `CASE_3_OFFENCE`); the breach
+application (`BREACH_APPLICATION`: subject M1, linked cases 1 and 3, cloned offence
+`CASE_3_OFFENCE` in `courtOrder`) and `OTHER_APPLICATION` (subject case 2's defendant B, linked
+case 2, no cloned offences). `UNKNOWN` stands for any ID in no hearing. Trees carry `SYNTH-` text in
+every text field.
+
 #### Client tier (`HearingClientImplTest`, WireMock, no Spring context)
 
-The client is built from `RestClientFactoryConfig`'s factory methods with the WireMock base URL,
-hearing connect 200 ms / read 300 ms.
+The client is built as `ClientsConfig` builds it (`RestClientFactory`, pooled HttpClient 5, retries
+off) with the WireMock base URL, connect and read 500 ms.
 
 **TS-301 — Request shape: path, vendor `Accept`, caller's `CJSCPPUID`, one request**
 - Refs: AC-024 · FR-020 · NFR-004 · ADR-011 · Tier: client
 - **Given** the H1 body **When** `getHearing(H1, 1111…)` **Then** exactly one `GET
   /hearing-query-api/query/api/rest/hearing/hearings/H1` with `Accept:
-  application/vnd.hearing.get.hearing+json` and `CJSCPPUID: 1111…`.
-- Test: `HearingClientImplTest.getHearing_found_should_sendOneRequestAsTheUser`
+  application/vnd.hearing.get.hearing+json`, `CJSCPPUID: 1111…` and no correlation header.
+- Test: `HearingClientImplTest.read_found_should_callOnceAsTheUserAndReturnTheSnapshot`
 - To be proven by: `verify(exactly(1), getRequestedFor(urlPathEqualTo(…)).withHeader(…))`.
 
 **TS-302 — A found hearing maps; unknown fields are ignored**
 - Refs: FR-021 · ADR-012 · Tier: client
-- **Given** the H1 body with unmapped fields **When** fetched **Then** `Optional.of(snapshot)` with
-  the cases, defendants, offences, applications and sitting days of §2.2.
-- Test: `HearingClientImplTest.getHearing_bodyWithUnknownFields_should_mapSnapshot`
-- To be proven by: snapshot field assertions.
+- **Given** the full H1 body (every field of the SIT answer, almost all unmapped) **When** fetched
+  **Then** `Optional.of(snapshot)` for H1 with its three cases.
+- Test: `HearingClientImplTest.read_found_should_callOnceAsTheUserAndReturnTheSnapshot`
+- To be proven by: snapshot assertions (the mapping itself in TS-310 to TS-314).
 
 **TS-303 — Not found: `{}` and 404 are empty**
 - Refs: AC-016, AC-050 · FR-027 · ADR-004 · Tier: client
 - **Given** 200 `{}`, and 404 **When** fetched **Then** `Optional.empty()` for both.
-- Test: `HearingClientImplTest.getHearing_notFound_should_returnEmpty` (parameterised)
-- To be proven by: `isEmpty()` assertions; one request each.
+- Test: `HearingClientImplTest.read_noHearingInTheAnswer_should_beNotFound`;
+  `HearingClientImplTest.read_404_should_beNotFound`
+- To be proven by: `isEmpty()` assertions.
 
 **TS-304 — 403 is access denied, revealing nothing**
 - Refs: AC-033 · FR-027 · ADR-004 · Tier: client
-- **Given** 403 with a body containing `SYNTH-HEARING-ERROR-BODY` **When** fetched **Then**
-  `DependencyAccessDeniedException` whose message does not contain the marker.
-- Test: `HearingClientImplTest.getHearing_forbidden_should_throwAccessDenied`
-- To be proven by: `assertThatThrownBy` with type and message checks.
+- **Given** 403 with a body containing a marker **When** fetched **Then**
+  `DependencyAccessDeniedException(HEARING)` with no cause.
+- Test: `HearingClientImplTest.read_403_should_throwAccessDenied`
+- To be proven by: `assertThatThrownBy` with type, `hasNoCause()` and dependency checks.
 
 **TS-305 — Timeout and connection refused are "unavailable", after one request**
 - Refs: AC-034, AC-024 · FR-020, FR-027 · NFR-003 · ADR-004, ADR-011 · Tier: client
-- **Given** a response delayed 2,000 ms (read timeout 300 ms), and a closed port **When** fetched
-  **Then** `DependencyUnavailableException(HEARING)` within 1 s; WireMock received exactly 1 request
+- **Given** a response delayed 2,000 ms (read timeout 500 ms), and a port nothing listens on **When**
+  fetched **Then** `DependencyUnavailableException(HEARING)`; WireMock received exactly 1 request
   (delay case).
-- Test: `HearingClientImplTest.getHearing_timeout_should_throwUnavailableAfterOneRequest`;
-  `HearingClientImplTest.getHearing_connectionRefused_should_throwUnavailable`
-- To be proven by: exception type, elapsed time, `verify(exactly(1), …)`.
+- Test: `HearingClientImplTest.read_slowAnswer_should_throwUnavailable`;
+  `HearingClientImplTest.read_nothingListening_should_throwUnavailable`
+- To be proven by: exception type, `verify(exactly(1), …)`.
 
 **TS-306 — I/O failures are not retried (HttpClient 5 automatic retries off)**
 - Refs: AC-024 · FR-020 · ADR-011 · Tier: client
-- **Given** `"fault": "EMPTY_RESPONSE"`, and `"fault": "CONNECTION_RESET_BY_PEER"` **When** fetched
-  **Then** `DependencyUnavailableException(HEARING)` (both surface as `ResourceAccessException`, the
-  503 class of design §6.4) and **exactly 1** request reached WireMock.
-- Test: `HearingClientImplTest.getHearing_ioFailure_should_notRetry` (parameterised)
+- **Given** `"fault": "EMPTY_RESPONSE"` **When** fetched **Then**
+  `DependencyUnavailableException(HEARING)` and **exactly 1** request reached WireMock.
+- Test: `HearingClientImplTest.read_connectionDropped_should_throwUnavailableWithoutRetry`
 - To be proven by: `verify(exactly(1), …)`. With HttpClient 5's default retry strategy an
   `EMPTY_RESPONSE` on a GET is retried, so this test fails if `disableAutomaticRetries()` is lost.
 
 **TS-307 — Errors and unusable answers are "failed", after one request**
 - Refs: AC-034 · FR-027 · ADR-004, ADR-011 · Tier: client
-- **Given** 401, 400, 500, 502, 503 with `Retry-After: 1`, body `not json`, a `hearing` without `id`
-  **When** fetched **Then** `DependencyFailedException(HEARING)`; exactly 1 request each (the 503 +
-  `Retry-After` row proves the status-based retry of HttpClient 5 is also off).
-- Test: `HearingClientImplTest.getHearing_errorOrUnusableAnswer_should_throwFailedAfterOneRequest` (parameterised)
-- To be proven by: exception type; `verify(exactly(1), …)` per row.
+- **Given** 401, 400, 500, 503; body `not json`; a `hearing` without `id` **When** fetched **Then**
+  `DependencyFailedException(HEARING)`; exactly 1 request for each status.
+- Test: `HearingClientImplTest.read_otherErrorStatus_should_throwFailedOnceWithoutRetry`;
+  `HearingClientImplTest.read_unparseableBody_should_throwFailed`;
+  `HearingClientImplTest.read_hearingWithoutId_should_throwFailed`
+- To be proven by: exception type; `verify(exactly(1), …)` per status.
 
 **TS-308 — Correlation ID is propagated, sanitised, never generated**
-- Refs: design §4 (`CorrelationIdInterceptor`) · ADR-011 · Tier: unit + IT
-- **Given** an inbound `CPPCLIENTCORRELATIONID` `synth-corr-0001` **When** the service calls hearing
-  (and reference data on save) **Then** the outbound requests carry the same value; **given** an
-  invalid value (`bad id`, or 65 characters) **then** no header is sent; **given** none **then** none
-  is sent and none is generated.
-- Test: `CorrelationIdInterceptorTest.intercept_eachInboundValue_should_propagateOnlyValidIds`
-  (parameterised); `GetSubmissionIT.getSubmission_withCorrelationId_should_propagateItToHearing`;
+- Refs: design §4 (`CorrelationIdInterceptor`) · ADR-011 · Tier: client (+ IT in Stories 4 and 5)
+- **Given** an inbound `CPPCLIENTCORRELATIONID` `corr-1.2:3` **When** the client calls hearing
+  **Then** the outbound request carries the same value; **given** an unsafe value (with a space and
+  a line break) **then** no header is sent; **given** none **then** none is sent (TS-301).
+- Test: `HearingClientImplTest.read_inboundCorrelationId_should_beCopied`;
+  `HearingClientImplTest.read_unsafeInboundCorrelationId_should_notBeCopied`; later
+  `GetSubmissionIT.getSubmission_withCorrelationId_should_propagateItToHearing` and
   `SaveDraftIT.saveDraft_withCorrelationId_should_propagateItToBothDependencies`
-- To be proven by: unit assertions on the outgoing request headers; in the IT
-  `verify(getRequestedFor(…).withHeader("CPPCLIENTCORRELATIONID", equalTo(…)))` and
-  `withoutHeader` for the invalid and absent cases. Confirm in Stage 5 that "invalid → not sent"
-  matches CDKS `CorrelationIds.sanitise`.
+- To be proven by: `withHeader(…, equalTo(…))` and `absent()` on the WireMock request.
 
 **TS-309 — Hearing failures are logged without the body**
 - Refs: NFR-001 · design §6.4 · Tier: client
 - **Given** 500 with body `SYNTH-HEARING-ERROR-BODY` **When** fetched **Then** one WARN line with the
   hearing ID, outcome and status, without the marker.
-- Test: `HearingClientImplTest.getHearing_error_should_logStatusNotBody`
+- Test: `HearingClientImplTest.read_errorWithBody_should_logStatusButNotTheBody`
 - To be proven by: Logback `ListAppender` on the client's logger.
 
 #### Mapper (`HearingDtoMapperTest`, unit)
 
 **TS-310 — Magistrates' from `jurisdictionType`**
 - Refs: AC-015 · FR-013 · ADR-007 · Tier: unit
-- **Given** `MAGISTRATES`, `CROWN`, absent, `magistrates`, `YOUTH` **Then** `magistrates` true, false,
-  false, false, false.
-- Test: `HearingDtoMapperTest.toSnapshot_eachJurisdictionType_should_setMagistratesOnlyForMagistrates` (parameterised)
+- **Given** the sample (`MAGISTRATES`), `CROWN`, absent **Then** `magistrates` true, false, false.
+- Test: `HearingDtoMapperTest.map_sampleHearing_should_holdItsIdsAndDay`;
+  `HearingDtoMapperTest.map_otherJurisdictionOrNone_should_notBeMagistrates`
 - To be proven by: boolean assertions.
 
 **TS-311 — Sitting days: not cancelled, as Europe/London dates**
 - Refs: AC-009 · FR-021 · ADR-004 · Tier: unit
-- **Given** `sittingDay` `2026-06-30T23:30:00Z` (BST) → **then** 2026-07-01, not 2026-06-30;
-  `2026-12-01T00:30:00Z` (GMT) → 2026-12-01; `2026-03-29T00:30:00Z` (clocks change that day) →
-  2026-03-29; `isCancelled: true` → excluded; `isCancelled` absent → sitting.
-- Test: `HearingDtoMapperTest.toSnapshot_sittingDayInstant_should_useLondonCalendarDate` (parameterised);
-  `HearingDtoMapperTest.toSnapshot_cancelledDay_should_notBeSitting`
-- To be proven by: `sittingDays` set assertions. The IT counterpart is TS-412's BST row.
+- **Given** `sittingDay` `2026-06-30T23:30:00Z` (BST) → **then** 2026-07-01, not 2026-06-30; the
+  sample's `2026-08-13T09:00:00.000Z` → 2026-08-13; `isCancelled: true` → excluded; `isCancelled`
+  absent → sitting; no `sittingDay` → skipped.
+- Test: `HearingDtoMapperTest.map_sittingAfterMidnightInSummerTime_should_beTheLondonDate`;
+  `HearingDtoMapperTest.map_cancelledOrUndatedDay_should_notSit`;
+  `HearingDtoMapperTest.map_sampleHearing_should_holdItsIdsAndDay`
+- To be proven by: `sittingDays` key assertions. The IT counterpart is TS-412's BST row.
 
-**TS-312 — Court centre and room: the day's entry, else the hearing's, per field**
+**TS-312 — Court centre and room: the day's entry, else the hearing's**
 - Refs: AC-010 · FR-013 · ADR-005 · Tier: unit
-- **Given** a day with both IDs → those; a day with centre and no room → day centre + `courtCentre.roomId`;
-  a day with neither → `courtCentre.id`/`.roomId`; no room anywhere, or no centre anywhere → empty.
-- Test: `HearingDtoMapperTest.dayLocation_eachCombination_should_fallBackPerField` (parameterised)
-- To be proven by: `Optional<DayLocation>` assertions.
+- **Given** the sample (both on the day) → those; a day with neither → `courtCentre.id`/`.roomId`;
+  no centre or room anywhere → `null` (missing, never invented).
+- Test: `HearingDtoMapperTest.map_sampleHearing_should_holdItsIdsAndDay`;
+  `HearingDtoMapperTest.map_dayWithoutCentreOrRoom_should_fallBackToTheHearings`
+- To be proven by: `DayLocation` equality.
 
-**TS-313 — URNs and display names**
+**TS-313 — URNs and display names** *(moved to Story 4, CRA-499, which first displays them)*
 - Refs: AC-031 · FR-025 · ADR-006 (decision 8) · Tier: unit
-- **Given** C1 (`caseURN`), C2 (`prosecutionAuthorityReference` only), D1 person `Alexa`/`Synthetica`,
-  D2 organisation **Then** `TESTURN0001`, `TESTPAR0002`, `Alexa SYNTHETICA` (upper-cased with
-  `Locale.UK`), `Synthetic Widgets Ltd`.
-- Test: `HearingDtoMapperTest.toSnapshot_casesAndDefendants_should_deriveUrnAndDisplayName`
+- **Given** a case with `caseURN`, one with `prosecutionAuthorityReference` only, a person and an
+  organisation defendant **Then** the URN rule and `displayName` (upper-cased last name, `Locale.UK`)
+  of design §6.3, from synthetic values.
+- Test: `HearingDtoMapperTest.map_casesAndDefendants_should_deriveUrnAndDisplayName` (Story 4)
 - To be proven by: equality assertions.
 
 **TS-314 — Keys: case defendant `id`, subject master defendant, linked cases and cloned offences from both locations**
 - Refs: AC-025, AC-028 · FR-021 · ADR-006 (decisions 1, 5) · Tier: unit
-- **Given** H1 **Then** defendants are keyed by `defendants[].id` (D2, not M2) and carry their
-  `masterDefendantId`; A1's subject is M2 (from `subject.masterDefendant.masterDefendantId`, never
-  `subject.id` S1); A1's linked cases {C1} and cloned offences {O21} (from `courtOrder`); A2's linked
-  cases {C2} and cloned offences {O91} (from `courtApplicationCases[].offences`).
-- Test: `HearingDtoMapperTest.toSnapshot_h1_should_keyDefendantsAndApplicationsAsHearingDoes`
+- **Given** the sample **Then** defendants are keyed by `defendants[].id` (case 1's defendant, not
+  M1) and carry their `masterDefendantId`; the breach's subject is M1 (from
+  `subject.masterDefendant.masterDefendantId`, never `subject.id`), its linked cases {case 1, case 3}
+  and cloned offences {case 3's offence} (from `courtApplicationCases` and `courtOrder`); the other
+  application's linked cases {case 2} and no cloned offences. Missing lists read as empty and entries
+  without an ID are skipped.
+- Test: `HearingDtoMapperTest.map_sampleHearing_should_holdItsIdsAndDay`;
+  `HearingDtoMapperTest.map_breachApplication_should_takeLinkedCasesAndClonedOffencesFromTheOrder`;
+  `HearingDtoMapperTest.map_missingListsAndIds_should_readAsEmptyAndSkipEntries`
 - To be proven by: snapshot view assertions.
 
-**TS-315 — Name-holding DTOs print no names**
+**TS-315 — Name-holding DTOs print no names** *(moved to Story 4 with TS-313: no DTO holds a name until then)*
 - Refs: NFR-001 · Tier: unit
-- **Given** `PersonDetails`, `Organisation`, `ProsecutionCaseIdentifier` **When** `toString()` **Then**
-  no name or URN.
-- Test: `HearingDtoMapperTest.toString_nameHoldingDtos_should_printNoNames`
-- To be proven by: string assertions.
+- Test: `HearingDtoMapperTest.print_nameHoldingDtos_should_printNoNames` (Story 4)
 
-#### The check (`HearingCheckServiceTest`, unit, pure)
-
-Input tree is B-FULL unless stated; snapshot is H1's.
+#### The check (`HearingCheckServiceTest`, unit, client mocked to return the sample's snapshot)
 
 **TS-320 — Everything in the hearing: unchanged, no removals**
 - Refs: FR-021, FR-019 · ADR-006 · Tier: unit
-- **Then** the output equals the input (order included) and `removals` is empty.
-- Test: `HearingCheckServiceTest.filter_allInHearing_should_returnTreeUnchanged`
+- **Given** all three cases with their offences, the breach with its cloned offence and the other
+  application **Then** the output equals the input (order included), `removals` is empty and the
+  result carries the hearing.
+- Test: `HearingCheckServiceTest.check_treeAsInHearing_should_keepEverythingAndReturnTheHearing`
 - To be proven by: record equality.
 
-**TS-321 — A case not in the hearing is removed with everything under it and its applications**
+**TS-321 — A case not in the hearing is removed with everything under it, and its applications**
 - Refs: AC-007, AC-027 · FR-022 · ADR-006 (decision 2) · Tier: unit
-- **Given** C9 (D9 selected, O99) added and A9-like application linked to C9 (use A2 with
-  `linkedCaseIds` [C9]) **Then** C9, D9, O99 and that application with its offences are absent;
-  removals `CASE C9`, `APPLICATION A2`.
-- Test: `HearingCheckServiceTest.filter_caseNotInHearing_should_removeCaseAndLinkedApplication`
+- **Given** a case `UNKNOWN` beside case 2 **Then** it is removed with its defendants and offences
+  (`CASE`); **given** the breach whose linked case 3 is not in the tree **then** it is removed.
+- Test: `HearingCheckServiceTest.check_caseNotInHearing_should_removeItWithEverythingUnderIt`;
+  `HearingCheckServiceTest.check_applicationLinkedToACaseNotInTheTree_should_beRemoved`
 - To be proven by: tree and removals assertions.
 
 **TS-322 — Defendants are matched by the case's defendant ID, not the master defendant ID**
 - Refs: AC-025 · FR-021 · ADR-006 · Tier: unit
-- **Given** C1 containing D3 (who is only on C2 in the hearing), and C1 containing a defendant whose
-  `defendantId` is M2 (D2's master ID) **Then** both are removed from C1 (`DEFENDANT`); D1 on C1 and
-  D3 on C2 stay.
-- Test: `HearingCheckServiceTest.filter_defendantUnderWrongCaseOrByMasterId_should_removeIt`
+- **Given** case 2 holding case 3's defendant (on another case in the hearing), and case 1 holding a
+  defendant sent by its master defendant ID M1 **Then** both are removed (`DEFENDANT`); the rest stay.
+- Test: `HearingCheckServiceTest.check_defendantOnlyOnAnotherCase_should_beRemovedFromThisCase`;
+  `HearingCheckServiceTest.check_defendantSentByItsMasterDefendantId_should_beRemoved`
 - To be proven by: tree assertions.
 
 **TS-323 — An offence not under its defendant is removed; the rest keep their order**
 - Refs: AC-026, AC-023 · FR-021, FR-019 · Tier: unit
-- **Given** D1 with [O13, O99, O11] **Then** [O13, O11]; removal `OFFENCE O99`.
-- Test: `HearingCheckServiceTest.filter_offenceNotUnderDefendant_should_removeItKeepingOrder`
+- **Given** case 2's defendant A with [its offence, `UNKNOWN`, defendant B's offence] **Then** [its
+  offence]; two `OFFENCE` removals.
+- Test: `HearingCheckServiceTest.check_offenceNoLongerUnderItsDefendant_should_beRemovedAndTheRestKeptInOrder`
 - To be proven by: list equality.
 
-**TS-324 — A selected defendant left with no offences is unselected**
+**TS-324 — A selected defendant left with no offences is unselected; an unselected one is kept as sent**
 - Refs: FR-022 · ADR-006 (decision 3) · Tier: unit
-- **Given** C1 with D1 selected [O99] and D2 selected [O21] **Then** D1 `selected: false`,
-  `offences: []`; removals `OFFENCE O99`, `DEFENDANT_UNSELECTED D1`; C1 kept (D2 still selected).
-- Test: `HearingCheckServiceTest.filter_selectedDefendantLosesAllOffences_should_unselectIt`
+- **Given** case 2 with A selected [its offence] and B selected [`UNKNOWN`] **Then** B `selected:
+  false`, `offences: []`; removals `OFFENCE`, `DEFENDANT_UNSELECTED`; case 2 kept. **Given** B sent
+  unselected beside a selected A **then** the case is unchanged.
+- Test: `HearingCheckServiceTest.check_selectedDefendantLeftWithoutOffences_should_beUnselected`;
+  `HearingCheckServiceTest.check_unselectedDefendantBesideASelectedOne_should_beKeptAsSent`
 - To be proven by: tree assertions.
 
 **TS-325 — A case left with no selected defendant is removed**
 - Refs: FR-022 · ADR-006 (decision 4) · Tier: unit
-- **Given** C2 with D3 selected [O99] only **Then** D3 is unselected, then C2 is removed with D3
-  (`CASE C2`); A2 (linked to C2) is then removed (re-evaluation after the cascade, decision 2).
-- Test: `HearingCheckServiceTest.filter_caseLosesLastSelectedDefendant_should_removeCaseAndItsApplications`
-- To be proven by: tree and removals assertions (order of removals: `OFFENCE`, `DEFENDANT_UNSELECTED`,
-  `CASE`, `APPLICATION`).
+- **Given** case 1 whose only defendant loses its only offence, and case 2 with only an unselected
+  defendant **Then** both cases are removed (`CASE` × 2); case 3 stays.
+- Test: `HearingCheckServiceTest.check_caseLeftWithoutSelectedDefendant_should_beRemoved`
+- To be proven by: tree and removals assertions.
 
-**TS-326 — Application subject must be a selected defendant's master ID and the hearing's subject**
+**TS-326 — Application subject must be the hearing's subject and a kept selected defendant**
 - Refs: AC-028 · FR-021, FR-023 · ADR-006 (decision 5) · Tier: unit
-- **Given** (a) D2 present but `selected: false` with A1 subject M2; (b) A1 sent with
-  `subjectDefendantId` S1 (the party ID); (c) A1 sent with subject M1 (selected, but not A1's subject
-  in the hearing) **Then** A1 and its cloned offences are removed in each case; with D2 selected and
-  subject M2, A1 is kept.
-- Test: `HearingCheckServiceTest.filter_applicationSubjectNotSelectedOrNotHearings_should_removeIt` (parameterised)
-- To be proven by: tree assertions per row.
+- **Given** (a) the breach (subject M1) with neither case 1 nor case 3 in the tree, so M1 is not a
+  selected defendant; (b) the breach sent with case 2's defendant A as subject **Then** the breach and
+  its cloned offences are removed in each case; the other application stays.
+- Test: `HearingCheckServiceTest.check_applicationSubjectNotSelected_should_beRemovedWithItsOffences`;
+  `HearingCheckServiceTest.check_applicationSubjectNotTheHearings_should_beRemoved`
+- To be proven by: tree assertions.
 
 **TS-327 — Linked cases must all be kept cases the hearing links**
 - Refs: AC-029 · FR-023 · ADR-006 (decision 5), OQ-025 · Tier: unit
-- **Given** A1 with `linkedCaseIds` [C1, C2] where C2 is not in the tree; A1 with [C2] (C2 kept but
-  not linked to A1 in the hearing); A1 with [C1, C9] where C9 is a case of another hearing
-  (descoped, OQ-025) **Then** A1 removed in all three; A1 with [C1] kept.
-- Test: `HearingCheckServiceTest.filter_applicationLinkedCaseNotKeptOrNotLinked_should_removeIt` (parameterised)
+- **Given** the breach linked to [case 1, case 3] with case 3 not in the tree; the other application
+  linked to [case 2, case 1] (case 1 kept but not linked to it in the hearing) **Then** each is
+  removed.
+- Test: `HearingCheckServiceTest.check_applicationLinkedToACaseNotInTheTree_should_beRemoved`;
+  `HearingCheckServiceTest.check_applicationLinkedToACaseTheHearingDoesNotLink_should_beRemoved`
 - To be proven by: tree assertions.
 
 **TS-328 — An application not in the hearing is removed with its cloned offences**
 - Refs: FR-021 · Tier: unit
-- **Given** A9 (subject M1, linked [C1], offences [O11]) **Then** removed (`APPLICATION A9`).
-- Test: `HearingCheckServiceTest.filter_applicationNotInHearing_should_removeIt`
+- **Given** an application `UNKNOWN` (subject M1, linked [case 1]) **Then** removed (`APPLICATION`).
+- Test: `HearingCheckServiceTest.check_applicationNotInHearing_should_beRemoved`
 - To be proven by: tree assertions.
 
-**TS-329 — Cloned offences are checked by ID, in both locations; the application survives with none**
+**TS-329 — Cloned offences are checked by ID; the application survives with none**
 - Refs: FR-021 · ADR-006 (decision 1) · Tier: unit
-- **Given** A1 with offences [O99, O21] and A2 with offences [O91, O11] **Then** A1 [O21], A2 [O91];
-  removals `CLONED_OFFENCE O99`, `CLONED_OFFENCE O11`; **given** A1 with only [O99] **then** A1 kept
-  with `offences: []`.
-- Test: `HearingCheckServiceTest.filter_clonedOffenceNotInHearing_should_removeOnlyThatOffence`;
-  `HearingCheckServiceTest.filter_applicationLosesAllClonedOffences_should_keepApplication`
+- **Given** the breach with [`UNKNOWN`, case 3's offence] **Then** [case 3's offence], one
+  `CLONED_OFFENCE` removal; **given** the breach with only [`UNKNOWN`] **then** it is kept with
+  `offences: []`.
+- Test: `HearingCheckServiceTest.check_clonedOffenceNotInHearing_should_beRemovedAndTheApplicationKept`;
+  `HearingCheckServiceTest.check_applicationLeftWithoutClonedOffences_should_beKept`
 - To be proven by: tree assertions.
 
-**TS-330 — The same offence ID under a case defendant and as a cloned offence: both kept, texts separate**
+**TS-330 — The same offence ID under a case defendant and as a cloned offence: both kept**
 - Refs: AC7 (story) · FR-021 · ADR-006 (consequence "per scope") · Tier: unit
-- **Given** B-FULL (O21 under D2 with `SYNTH-TEXT-O21-CASE`, O21 under A1 with
-  `SYNTH-TEXT-O21-CLONED`) **Then** both are kept with their own text; **given** a snapshot where D2
-  no longer has O21 but A1 still clones it **then** only the case-side O21 is removed; **and the
-  reverse** removes only the cloned one.
-- Test: `HearingCheckServiceTest.filter_sameOffenceIdInBothScopes_should_checkEachScopeSeparately`
-- To be proven by: tree assertions on both locations; no uniqueness exception is thrown.
+- **Given** case 3's offence under case 3's defendant and as the breach's cloned offence **Then** both
+  are kept, each in its own scope; no uniqueness rule.
+- Test: `HearingCheckServiceTest.check_sameOffenceUnderDefendantAndApplication_should_beKeptInBoth`
+- To be proven by: tree assertions on both locations.
 
 **TS-331 — An empty tree after filtering is returned, not refused**
 - Refs: FR-022 · ADR-006 (decision 6) · Tier: unit
-- **Given** only C9 and A9 **Then** `cases: []`, `applications: []`, no exception.
-- Test: `HearingCheckServiceTest.filter_nothingLeft_should_returnEmptyTree`
-- To be proven by: tree assertions.
-
-**TS-332 — The check never adds items**
-- Refs: FR-022 · ADR-006 (decision 7), ADR-012 · Tier: unit
-- **Given** B-MIN (C1 with D1/O11 only) **Then** the output is B-MIN: no O12, O13, D2, C2, A1, A2 added.
-- Test: `HearingCheckServiceTest.filter_subsetOfHearing_should_addNothing`
+- **Given** only an unknown case, and a tree with no lists at all **Then** `cases: []`,
+  `applications: []` (schema version and announced time kept), no exception.
+- Test: `HearingCheckServiceTest.check_everythingRemovedOrEmptyTree_should_returnAnEmptyTree`
 - To be proven by: record equality.
+
+**TS-332 — The check never adds items; hearing not found is not "everything removed"**
+- Refs: FR-022 · ADR-006 (decision 7), ADR-012, ADR-004 · Tier: unit
+- **Given** case 2 with defendant A and one offence only **Then** the output equals the input
+  (nothing of the hearing added); **given** the client returns empty **then** the check returns empty
+  (the caller answers 502 or 422).
+- Test: `HearingCheckServiceTest.check_subsetOfHearing_should_addNothing`;
+  `HearingCheckServiceTest.check_hearingNotFound_should_returnEmpty`
+- To be proven by: record equality; `isEmpty()`.
 
 **TS-333 — Order is kept through removals**
 - Refs: AC-023 · FR-019 · Tier: unit
-- **Given** cases [C2, C9, C1], D1 offences [O13, O11, O12], applications [A2, A9, A1] **Then** [C2, C1],
-  [O13, O11, O12], [A2, A1].
-- Test: `HearingCheckServiceTest.filter_removals_should_keepRelativeOrder`
+- **Given** cases [case 3, `UNKNOWN`, case 2, case 1] and applications [other, breach] **Then**
+  [case 3, case 2, case 1] and [other, breach].
+- Test: `HearingCheckServiceTest.check_removals_should_keepTheOrderOfWhatIsLeft`
 - To be proven by: list equality.
 
-**TS-334 — Each removal is logged by kind and ID, with no text, names or URNs**
+**TS-334 — Each removal is logged by kind and ID, with no text, names or URNs, and counted**
 - Refs: AC-030 · FR-024 · NFR-001 · Tier: unit
-- **Given** TS-321's input and a `LogContext` (H1, 2026-12-01, submission ID, `SAVE`) **Then** one
-  INFO line per removal in the form `hearing check removed kind=… itemId=… reason=… hearingId=…
-  hearingDay=… submissionId=… operation=…` and one summary line with counts; no `SYNTH-` marker.
-- Test: `HearingCheckServiceTest.filter_removals_should_logKindAndIdOnly`
-- To be proven by: Logback `ListAppender`; also the counter
-  `unstructured_drafts.hearing_check.removals{kind, operation}` incremented per kind (a
-  `SimpleMeterRegistry` passed in).
+- **Given** an offence `UNKNOWN` under case 2's defendant A, operation `SAVE` **Then** one INFO line
+  `Hearing check removed kind=OFFENCE itemId=… reason=not_in_hearing hearingId=H1 hearingDay=… operation=SAVE`
+  and one summary line with the counts; no `SYNTH-` marker in any line; the counter
+  `unstructured_drafts.hearing_check.removals{kind=OFFENCE, operation=SAVE}` is 1.
+- Test: `HearingCheckServiceTest.check_removal_should_logIdsOnlyAndCountByKindAndOperation`
+- To be proven by: Logback `ListAppender`; `SimpleMeterRegistry`.
+
+#### Integration (`HearingCheckIT`, Spring Boot + Testcontainers + WireMock `docker/wiremock`)
+
+**TS-335 — The check as the application wires it, on the SIT-shaped stub**
+- Refs: AC-024, AC-026, AC-027 · FR-020 to FR-022 · ADR-011 · Tier: IT
+- **Given** the application context (`application-clients.yml`, `ClientsConfig`, the pooled HTTP
+  stack) pointed at WireMock with `hearing-magistrates.json`, and a tree with case 1 (its offence and
+  `UNKNOWN`), an unknown case, case 3 and the breach **When** `check(H1, 2026-08-13, 1111…, tree, SAVE)`
+  **Then** the unknown offence and case are removed, the rest (the breach included) kept; the hearing
+  is Magistrates' and sits on 2026-08-13 with its court centre and room; exactly one request with
+  `CJSCPPUID: 1111…` and the vendor `Accept`.
+- Test: `HearingCheckIT.check_draftAgainstTheSampleHearing_should_keepWhatTheHearingHoldsAndRemoveTheRest`
+- To be proven by: record equality, snapshot assertions, `verify(exactly(1), …)`.
 
 ### Story 4 — Load (`getSubmission`)
 **Jira: [CRA-499](https://hmcts.atlassian.net/browse/CRA-499) (Story 4)**
@@ -1474,8 +1513,8 @@ before it **through the API** (no seeding), so each is independent and the chain
 **TS-708 — Configuration binding and defaults**
 - Refs: NFR-003, NFR-007 · design §15 · Tier: unit
 - **Given** `ApplicationContextRunner` with `ClientsConfig` **Then** defaults are
-  hearing connect 2,000 / read 5,000 ms and reference data connect 1,000 / read 2,000 ms;
-  `CP_UD_HEARING_READ_TIMEOUT_MS` style overrides bind; `reasons-validation-enabled` defaults **`false`** (ADR-003 as updated) and binds `true` when
+  the gateway client's connect 2,000 / read 5,000 ms (`cqrs.client.*`, shared by hearing and
+  reference data, ADR-011 as amended); `CP_UD_CQRS_READ_TIMEOUT_MS` style overrides bind; `reasons-validation-enabled` defaults **`false`** (ADR-003 as updated) and binds `true` when
   `CP_UD_REASONS_VALIDATION_ENABLED=true`.
 - Test: `ClientsConfigTest.bind_withoutSystemUser_should_failStartup`;
   `ClientsConfigTest.bind_defaults_should_matchDesignTimeouts`;

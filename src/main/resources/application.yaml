@@ -1,6 +1,10 @@
 spring:
   application:
     name: service-cp-crime-hearing-results-unstructured-drafts
+  config:
+    import:
+      # Outbound client settings (cqrs.client.*), kept in their own file as CDKS does
+      - optional:classpath:application-clients.yml
   threads:
     virtual:
       enabled: true

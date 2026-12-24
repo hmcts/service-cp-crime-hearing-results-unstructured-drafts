@@ -86,6 +86,8 @@ dependencies {
   implementation libs.spring.boot.starter.validation
   implementation libs.micrometer.registry.prometheus
   implementation libs.spring.boot.starter.opentelemetry
+  // Outbound calls to the CP context APIs (hearing): pooled Apache HttpClient 5, retries off
+  implementation libs.httpclient5
 
   // HMCTS authorisation: Drools rules under src/main/resources/acl, evaluated per request against
   // the caller's usersgroups permissions

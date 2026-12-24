@@ -1,0 +1,843 @@
+{
+  "hearing": {
+    "applicantCounsels": [],
+    "approvalsRequested": [],
+    "companyRepresentatives": [],
+    "courtApplications": [
+      {
+        "applicant": {
+          "id": "74cf6f6e-ae67-41c2-83c8-b43caa161700",
+          "notificationRequired": false,
+          "prosecutingAuthority": {
+            "address": {
+              "address1": "1 Synthetic Street",
+              "address2": "Sample Town",
+              "address3": "Sample Town",
+              "address4": "Sample Town",
+              "address5": "Sample Town",
+              "postcode": "ZZ1 1ZZ"
+            },
+            "contact": {
+              "primaryEmail": "results@example.invalid"
+            },
+            "majorCreditorCode": "PO52",
+            "name": "Avon and Somerset Police",
+            "prosecutionAuthorityCode": "AVSPF",
+            "prosecutionAuthorityId": "bccf3481-a538-34a7-b351-e9649b82f2b6",
+            "prosecutionAuthorityOUCode": "0520000",
+            "welshName": "Heddlu Avon a Gwlad yr Haf"
+          },
+          "summonsRequired": false
+        },
+        "applicationReceivedDate": "2026-12-22",
+        "applicationReference": "SYNTHURN0001",
+        "applicationStatus": "DRAFT",
+        "courtApplicationCases": [
+          {
+            "caseStatus": "ACTIVE",
+            "isSJP": false,
+            "prosecutionCaseId": "5b1d502e-d2a0-4404-ab77-b52d9d751486",
+            "prosecutionCaseIdentifier": {
+              "address": {
+                "address1": "1 Synthetic Street",
+                "address2": "Sample Town",
+                "address3": "Sample Town",
+                "address4": "Sample Town",
+                "address5": "Sample Town",
+                "postcode": "ZZ1 1ZZ"
+              },
+              "contact": {
+                "primaryEmail": "results@example.invalid"
+              },
+              "majorCreditorCode": "PO52",
+              "prosecutionAuthorityCode": "AVSPF",
+              "prosecutionAuthorityId": "bccf3481-a538-34a7-b351-e9649b82f2b6",
+              "prosecutionAuthorityName": "Avon and Somerset Police",
+              "prosecutionAuthorityOUCode": "0520000",
+              "caseURN": "SYNTHURN0001"
+            }
+          }
+        ],
+        "courtCivilApplication": {
+          "isCivil": false
+        },
+        "courtOrder": {
+          "canBeSubjectOfBreachProceedings": true,
+          "canBeSubjectOfVariationProceedings": true,
+          "courtOrderOffences": [
+            {
+              "offence": {
+                "chargeDate": "2024-06-24",
+                "convictingCourt": {
+                  "code": "B52CM00",
+                  "id": "1a359d44-6b52-3919-b052-065413e4a801",
+                  "lja": {
+                    "ljaCode": "1450",
+                    "ljaName": "Avon & Somerset Magistrates' Court"
+                  },
+                  "name": "Bristol Magistrates' Court",
+                  "roomId": "c4859118-1907-3522-8db6-151036a52fc7"
+                },
+                "convictionDate": "2024-06-28",
+                "count": 0,
+                "endDate": "2023-09-14",
+                "endorsableFlag": false,
+                "id": "4fd92632-751c-4507-9640-7e4f76225861",
+                "indicatedPlea": {
+                  "indicatedPleaDate": "2024-06-28",
+                  "indicatedPleaValue": "INDICATED_GUILTY",
+                  "offenceId": "4fd92632-751c-4507-9640-7e4f76225861",
+                  "originatingHearingId": "bc606264-ca2c-4735-a72a-4066038ae87d",
+                  "source": "IN_COURT"
+                },
+                "isDisposed": true,
+                "listingNumber": 1,
+                "maxPenalty": "EW:Ultd Fine",
+                "modeOfTrial": "Either Way",
+                "offenceCode": "CJ03522",
+                "offenceDateCode": 4,
+                "offenceDefinitionId": "cf042f3a-c7c6-3644-ba6f-f429980c61d9",
+                "offenceLegislation": "Contrary to section 114 of the Social Security Administration Act 1992.",
+                "offenceLegislationWelsh": "Yn groes i adran 114 Deddf Gweinyddu Nawdd Cymdeithasol 1992.",
+                "offenceTitle": "Fraudulently evade National Insurance contributions",
+                "offenceTitleWelsh": "Osgoi cyfraniadau Yswiriant Gwladol trwy dwyll",
+                "orderIndex": 1,
+                "startDate": "2022-12-01",
+                "wording": "Synthetic offence wording."
+              },
+              "prosecutionCaseId": "4d61006a-1977-400a-9170-300bf95dbdba",
+              "prosecutionCaseIdentifier": {
+                "address": {
+                  "address1": "1 Synthetic Street",
+                  "address2": "Sample Town",
+                  "address3": "Sample Town",
+                  "postcode": "ZZ1 1ZZ"
+                },
+                "majorCreditorCode": "DWP1",
+                "prosecutionAuthorityCode": "DWP",
+                "prosecutionAuthorityId": "8ddbdcf2-d7b3-318c-81d7-8a0a99c01773",
+                "prosecutionAuthorityName": "Department of Work and Pensions",
+                "prosecutionAuthorityOUCode": "G77DS00",
+                "caseURN": "SYNTHURN0002"
+              }
+            }
+          ],
+          "defendantIds": [
+            "55dc03b2-d9a8-40a6-ae0e-da39bf37950a"
+          ],
+          "endDate": "2026-10-10",
+          "expiryDate": "2027-10-10",
+          "id": "e3616c30-e746-42f6-9232-e4d3887d4472",
+          "isSJPOrder": false,
+          "isUnpaidWork": true,
+          "judicialResultTypeId": "418b3aa7-65ab-4a4a-bab9-2f96b698118c",
+          "label": "Community order England / Wales",
+          "masterDefendantId": "55dc03b2-d9a8-40a6-ae0e-da39bf37950a",
+          "orderDate": "2024-06-28",
+          "orderingCourt": {
+            "address": {
+              "address1": "1 Synthetic Street",
+              "address2": "Sample Town",
+              "address3": "",
+              "address4": "",
+              "address5": "",
+              "postcode": "ZZ1 1ZZ"
+            },
+            "code": "B52CM00",
+            "courtHearingLocation": "B52CM12",
+            "id": "1a359d44-6b52-3919-b052-065413e4a801",
+            "lja": {
+              "ljaCode": "1450",
+              "ljaName": "Avon & Somerset Magistrates' Court"
+            },
+            "name": "Bristol Magistrates' Court",
+            "roomId": "c4859118-1907-3522-8db6-151036a52fc7",
+            "roomName": "Courtroom 12"
+          },
+          "orderingHearingId": "bc606264-ca2c-4735-a72a-4066038ae87d",
+          "startDate": "2024-06-28"
+        },
+        "id": "2976658f-fea2-4c0e-8de2-e8d174f36fca",
+        "respondents": [
+          {
+            "id": "0316bc44-be66-4944-be37-c356bb9cf51c",
+            "masterDefendant": {
+              "defendantCase": [
+                {
+                  "caseId": "5b1d502e-d2a0-4404-ab77-b52d9d751486",
+                  "defendantId": "581ae3cb-6235-451c-95bf-973de5c6b924"
+                }
+              ],
+              "masterDefendantId": "55dc03b2-d9a8-40a6-ae0e-da39bf37950a",
+              "personDefendant": {
+                "arrestSummonsNumber": "SYNTHASN0000000000001",
+                "personDetails": {
+                  "address": {
+                    "address1": "1 Synthetic Street",
+                    "postcode": "ZZ1 1ZZ"
+                  },
+                  "dateOfBirth": "1980-01-01",
+                  "documentationLanguageNeeds": "ENGLISH",
+                  "firstName": "SampleFirst1",
+                  "gender": "NOT_SPECIFIED",
+                  "hearingLanguageNeeds": "ENGLISH",
+                  "lastName": "SampleLast1",
+                  "title": "Mx"
+                }
+              }
+            },
+            "notificationRequired": false,
+            "summonsRequired": false
+          }
+        ],
+        "subject": {
+          "id": "0316bc44-be66-4944-be37-c356bb9cf51c",
+          "masterDefendant": {
+            "defendantCase": [
+              {
+                "caseId": "5b1d502e-d2a0-4404-ab77-b52d9d751486",
+                "defendantId": "581ae3cb-6235-451c-95bf-973de5c6b924"
+              }
+            ],
+            "masterDefendantId": "55dc03b2-d9a8-40a6-ae0e-da39bf37950a",
+            "personDefendant": {
+              "arrestSummonsNumber": "SYNTHASN0000000000001",
+              "personDetails": {
+                "address": {
+                  "address1": "1 Synthetic Street",
+                  "postcode": "ZZ1 1ZZ"
+                },
+                "dateOfBirth": "1980-01-01",
+                "documentationLanguageNeeds": "ENGLISH",
+                "firstName": "SampleFirst1",
+                "gender": "NOT_SPECIFIED",
+                "hearingLanguageNeeds": "ENGLISH",
+                "lastName": "SampleLast1",
+                "title": "Mx"
+              }
+            }
+          },
+          "notificationRequired": false,
+          "summonsRequired": false
+        },
+        "type": {
+          "appealFlag": false,
+          "applicantAppellantFlag": false,
+          "applicationWording": "Conviction of an offence while a community order made by {1} on {2} {3} is in force",
+          "applicationWordingWelsh": "Euogfarn am drosedd tra mae gorchymyn cymunedol a wnaethpwyd gan <Court name> ar <Date of order> <[am y trosedd <Original Offence>][am y troseddau <Original Offences>]> mewn grym",
+          "boxworkNotifTemplate": "NOT_APPLICABLE",
+          "breachType": "COMMISSION_OF_NEW_OFFENCE_BREACH",
+          "categoryCode": "CB",
+          "changeDate": "2025-02-10T14:35:38",
+          "code": "SE20504",
+          "commrOfOathFlag": false,
+          "contestedFeeApplicable": false,
+          "courtExtractAvlFlag": true,
+          "courtOfAppealFlag": false,
+          "exParte": false,
+          "hearingCode": "BOO",
+          "id": "5ff8368f-5ea8-4f7f-96e4-df6fc61494e5",
+          "initialFeeApplicable": false,
+          "jurisdiction": "EITHER",
+          "lastModified": "2025-02-24T18:19:02.937Z",
+          "legislation": "In accordance with Part 5 of Schedule 10 to the Sentencing Act 2020.",
+          "legislationWelsh": "Yn unol â Rhan 5 Atodlen 10 Deddf Dedfrydu 2020.",
+          "linkType": "LINKED",
+          "listingNotifTemplate": "POSTAL_NOTIFICATION",
+          "offenceActiveOrder": "OFFENCE",
+          "pleaApplicableFlag": false,
+          "prefix": "RESENTENCED",
+          "prosecutorThirdPartyFlag": false,
+          "pssId": 628959,
+          "resentencingActivationCode": "CJ03522",
+          "sowRef": "APPS",
+          "spiOutApplicableFlag": true,
+          "summonsTemplateType": "NOT_APPLICABLE",
+          "type": "Conviction of an offence while a community order is in force",
+          "typeWelsh": "Euogfarn am drosedd tra mae gorchymyn cymunedol mewn grym",
+          "validFrom": "2020-12-04"
+        }
+      },
+      {
+        "applicant": {
+          "id": "51fde126-4d65-406d-933a-86b59ac83b8d",
+          "masterDefendant": {
+            "defendantCase": [
+              {
+                "caseId": "c45897e2-d2e6-4b1a-85c5-186ede53f178",
+                "caseReference": "SYNTHURN0003",
+                "defendantId": "7c96d855-58f8-41dc-8942-5ecae87449c7"
+              }
+            ],
+            "masterDefendantId": "7c96d855-58f8-41dc-8942-5ecae87449c7",
+            "personDefendant": {
+              "arrestSummonsNumber": "SYNTHASN0000000000001",
+              "personDetails": {
+                "address": {
+                  "address1": "1 Synthetic Street"
+                },
+                "documentationLanguageNeeds": "ENGLISH",
+                "firstName": "SampleFirst1",
+                "gender": "NOT_SPECIFIED",
+                "hearingLanguageNeeds": "ENGLISH",
+                "lastName": "SampleLast1",
+                "title": "Mx"
+              }
+            }
+          },
+          "notificationRequired": true,
+          "summonsRequired": false
+        },
+        "applicationReceivedDate": "2026-12-22",
+        "applicationReference": "SYNTHURN0003",
+        "applicationStatus": "LISTED",
+        "commissionerOfOath": false,
+        "courtApplicationCases": [
+          {
+            "caseStatus": "ACTIVE",
+            "isSJP": false,
+            "prosecutionCaseId": "c45897e2-d2e6-4b1a-85c5-186ede53f178",
+            "prosecutionCaseIdentifier": {
+              "address": {
+                "address1": "1 Synthetic Street",
+                "address2": "Sample Town",
+                "address3": "Sample Town",
+                "address4": "Sample Town",
+                "address5": "Sample Town",
+                "postcode": "ZZ1 1ZZ"
+              },
+              "contact": {
+                "primaryEmail": "results@example.invalid"
+              },
+              "majorCreditorCode": "PO52",
+              "prosecutionAuthorityCode": "AVSPF",
+              "prosecutionAuthorityId": "bccf3481-a538-34a7-b351-e9649b82f2b6",
+              "prosecutionAuthorityName": "Avon and Somerset Police",
+              "prosecutionAuthorityOUCode": "0520000",
+              "caseURN": "SYNTHURN0003"
+            }
+          }
+        ],
+        "courtApplicationPayment": {
+          "feeStatus": "NOT_APPLICABLE"
+        },
+        "courtCivilApplication": {
+          "isCivil": false
+        },
+        "id": "c814ddcf-0ad2-4fc1-bb00-feba8e98b696",
+        "respondents": [
+          {
+            "id": "1a481de8-b467-4298-b9b2-f5ea1a0daa7f",
+            "notificationRequired": true,
+            "prosecutingAuthority": {
+              "address": {
+                "address1": "1 Synthetic Street",
+                "address2": "Sample Town",
+                "address3": "Sample Town",
+                "address4": "Sample Town",
+                "address5": "Sample Town",
+                "postcode": "ZZ1 1ZZ"
+              },
+              "contact": {
+                "primaryEmail": "results@example.invalid"
+              },
+              "majorCreditorCode": "PO52",
+              "name": "Avon and Somerset Police",
+              "prosecutionAuthorityCode": "AVSPF",
+              "prosecutionAuthorityId": "bccf3481-a538-34a7-b351-e9649b82f2b6",
+              "prosecutionAuthorityOUCode": "0520000",
+              "welshName": "Heddlu Avon a Gwlad yr Haf"
+            },
+            "summonsRequired": false
+          }
+        ],
+        "subject": {
+          "id": "51fde126-4d65-406d-933a-86b59ac83b8d",
+          "masterDefendant": {
+            "defendantCase": [
+              {
+                "caseId": "c45897e2-d2e6-4b1a-85c5-186ede53f178",
+                "caseReference": "SYNTHURN0003",
+                "defendantId": "7c96d855-58f8-41dc-8942-5ecae87449c7"
+              }
+            ],
+            "masterDefendantId": "7c96d855-58f8-41dc-8942-5ecae87449c7",
+            "personDefendant": {
+              "arrestSummonsNumber": "SYNTHASN0000000000001",
+              "personDetails": {
+                "address": {
+                  "address1": "1 Synthetic Street"
+                },
+                "documentationLanguageNeeds": "ENGLISH",
+                "firstName": "SampleFirst1",
+                "gender": "NOT_SPECIFIED",
+                "hearingLanguageNeeds": "ENGLISH",
+                "lastName": "SampleLast1",
+                "title": "Mx"
+              }
+            }
+          },
+          "notificationRequired": true,
+          "summonsRequired": false
+        },
+        "type": {
+          "appealFlag": false,
+          "applicantAppellantFlag": false,
+          "applicationWording": "Application within criminal proceedings for case number {1}. Nature of application: {2}",
+          "applicationWordingWelsh": "Cais mewn achos troseddol am rif achos <Case number>. Natur y cais: <Nature of application>",
+          "boxworkNotifTemplate": "NOT_APPLICABLE",
+          "breachType": "NOT_APPLICABLE",
+          "categoryCode": "CR",
+          "changeDate": "2025-03-17T09:12:13",
+          "code": "AP00501",
+          "commrOfOathFlag": false,
+          "contestedFeeApplicable": false,
+          "courtExtractAvlFlag": true,
+          "courtOfAppealFlag": false,
+          "exParte": false,
+          "hearingCode": "APN",
+          "id": "fde5dd50-fb49-4100-8c46-4c10096fb136",
+          "initialFeeApplicable": false,
+          "jurisdiction": "EITHER",
+          "lastModified": "2025-03-17T14:00:39.862Z",
+          "legislation": "Refer to nature of application.",
+          "legislationWelsh": "Cyfeiriwch at natur y cais.",
+          "linkType": "LINKED",
+          "listingNotifTemplate": "POSTAL_NOTIFICATION",
+          "offenceActiveOrder": "OFFENCE",
+          "pleaApplicableFlag": true,
+          "prosecutorThirdPartyFlag": false,
+          "pssId": 601781,
+          "sowRef": "APPS",
+          "spiOutApplicableFlag": true,
+          "summonsTemplateType": "NOT_APPLICABLE",
+          "type": "Application within criminal proceedings",
+          "typeWelsh": "Cais o fewn achos troseddol",
+          "validFrom": "2007-01-07"
+        }
+      }
+    ],
+    "courtCentre": {
+      "id": "1a359d44-6b52-3919-b052-065413e4a801",
+      "name": "Bristol Magistrates' Court",
+      "roomId": "c99ccd3e-3402-30d9-af14-21e6ca3a2c02",
+      "roomName": "Courtroom 02"
+    },
+    "defenceCounsels": [],
+    "defendantAttendance": [],
+    "defendantReferralReasons": [],
+    "hasSharedResults": false,
+    "hearingCaseNotes": [
+      {
+        "courtClerk": {
+          "firstName": "SampleFirst2",
+          "lastName": "SampleLast2",
+          "userId": "31ec3a16-0000-4000-8000-000000000099"
+        },
+        "note": "",
+        "noteDateTime": "2026-08-11T12:01:59.000Z",
+        "noteType": "HMCTS",
+        "originatingHearingId": "7f1c2a4e-0000-4000-8000-000000000001",
+        "prosecutionCases": [
+          "5b1d502e-d2a0-4404-ab77-b52d9d751486",
+          "c45897e2-d2e6-4b1a-85c5-186ede53f178",
+          "4d61006a-1977-400a-9170-300bf95dbdba"
+        ]
+      }
+    ],
+    "hearingDays": [
+      {
+        "courtCentreId": "1a359d44-6b52-3919-b052-065413e4a801",
+        "courtRoomId": "c99ccd3e-3402-30d9-af14-21e6ca3a2c02",
+        "isCancelled": false,
+        "listedDurationMinutes": 20,
+        "listingSequence": 0,
+        "sittingDay": "2026-08-13T09:00:00.000Z"
+      }
+    ],
+    "hearingLanguage": "ENGLISH",
+    "id": "7f1c2a4e-0000-4000-8000-000000000001",
+    "intermediaries": [],
+    "isVacatedTrial": false,
+    "judiciary": [],
+    "jurisdictionType": "MAGISTRATES",
+    "prosecutionCases": [
+      {
+        "caseMarkers": [],
+        "defendants": [
+          {
+            "associatedPersons": [],
+            "courtProceedingsInitiated": "2026-08-11T10:57:33.732Z",
+            "id": "581ae3cb-6235-451c-95bf-973de5c6b924",
+            "masterDefendantId": "55dc03b2-d9a8-40a6-ae0e-da39bf37950a",
+            "offences": [
+              {
+                "chargeDate": "2026-08-11",
+                "convictionDate": "2026-08-13",
+                "count": 0,
+                "endorsableFlag": false,
+                "id": "85477bf3-36c5-41ce-ac19-9e13b35ff2d2",
+                "indicatedPlea": {
+                  "indicatedPleaDate": "2026-08-13",
+                  "indicatedPleaValue": "INDICATED_GUILTY",
+                  "offenceId": "85477bf3-36c5-41ce-ac19-9e13b35ff2d2",
+                  "source": "IN_COURT"
+                },
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "modeOfTrial": "Either Way",
+                "offenceCode": "TH68010",
+                "offenceDefinitionId": "30fc2577-3c0e-3e51-bf3c-8d758c45474d",
+                "offenceLegislation": "Contrary to section 1(1) and 7 of the Theft Act 1968.",
+                "offenceLegislationWelsh": "Yn groes i adran 1(1) a 7 Deddf Dwyn 1968.",
+                "offenceTitle": "Theft from a shop",
+                "offenceTitleWelsh": "Dwyn o siop - siop-ladrad",
+                "orderIndex": 1,
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2026-08-11",
+                "wording": "Synthetic offence wording."
+              }
+            ],
+            "personDefendant": {
+              "arrestSummonsNumber": "SYNTHASN0000000000001",
+              "personDetails": {
+                "address": {
+                  "address1": "1 Synthetic Street",
+                  "postcode": "ZZ1 1ZZ"
+                },
+                "dateOfBirth": "1980-01-01",
+                "documentationLanguageNeeds": "ENGLISH",
+                "firstName": "SampleFirst1",
+                "gender": "NOT_SPECIFIED",
+                "lastName": "SampleLast1",
+                "title": "Mx"
+              }
+            },
+            "proceedingsConcluded": false,
+            "prosecutionCaseId": "5b1d502e-d2a0-4404-ab77-b52d9d751486"
+          }
+        ],
+        "id": "5b1d502e-d2a0-4404-ab77-b52d9d751486",
+        "initiationCode": "Q",
+        "isCivil": false,
+        "originatingOrganisation": "0520000",
+        "prosecutionCaseIdentifier": {
+          "prosecutionAuthorityCode": "AVSPF",
+          "prosecutionAuthorityId": "bccf3481-a538-34a7-b351-e9649b82f2b6",
+          "caseURN": "SYNTHURN0001"
+        }
+      },
+      {
+        "caseMarkers": [],
+        "caseStatus": "ACTIVE",
+        "defendants": [
+          {
+            "associatedPersons": [],
+            "courtProceedingsInitiated": "2026-08-11T10:41:33.137Z",
+            "id": "1f4c4ab5-3e4d-424c-9a31-671239704968",
+            "masterDefendantId": "1f4c4ab5-3e4d-424c-9a31-671239704968",
+            "offences": [
+              {
+                "chargeDate": "2026-08-11",
+                "convictionDate": "2026-08-13",
+                "count": 0,
+                "endorsableFlag": false,
+                "id": "84dbc56f-1390-402f-9044-748f99602211",
+                "indicatedPlea": {
+                  "indicatedPleaDate": "2026-08-13",
+                  "indicatedPleaValue": "INDICATED_GUILTY",
+                  "offenceId": "84dbc56f-1390-402f-9044-748f99602211",
+                  "source": "IN_COURT"
+                },
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "listingNumber": 2,
+                "modeOfTrial": "Either Way",
+                "offenceCode": "TH68026",
+                "offenceDefinitionId": "ae95d2fc-00eb-3393-a834-c1505bf97edf",
+                "offenceLegislation": "Contrary to section 9(1)(a) of the Theft Act 1968.",
+                "offenceLegislationWelsh": "Yn groes i Adran 9(1)(a) Deddf Dwyn 1968.",
+                "offenceTitle": "Burglary dwelling - with intent to steal",
+                "offenceTitleWelsh": "Bwrglera mewn annedd - gan fwriadu dwyn",
+                "orderIndex": 1,
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2026-08-03",
+                "wording": "Synthetic offence wording."
+              },
+              {
+                "convictionDate": "2026-08-13",
+                "id": "9ad3b3b2-2382-4be9-ac34-34dbcf5d32f5",
+                "indicatedPlea": {
+                  "indicatedPleaDate": "2026-08-13",
+                  "indicatedPleaValue": "INDICATED_GUILTY",
+                  "offenceId": "9ad3b3b2-2382-4be9-ac34-34dbcf5d32f5",
+                  "source": "IN_COURT"
+                },
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "listingNumber": 1,
+                "modeOfTrial": "Either Way",
+                "offenceCode": "TH68010",
+                "offenceDefinitionId": "30fc2577-3c0e-3e51-bf3c-8d758c45474d",
+                "offenceLegislation": "Contrary to section 1(1) and 7 of the Theft Act 1968.",
+                "offenceTitle": "Theft from a shop",
+                "orderIndex": 2,
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2026-08-04",
+                "wording": "Synthetic offence wording."
+              },
+              {
+                "allocationDecision": {
+                  "allocationDecisionDate": "2026-08-13",
+                  "motReasonCode": "01",
+                  "motReasonDescription": "Summary-only offence",
+                  "motReasonId": "b8c37e33-defd-351c-b91e-1e03e51657da",
+                  "offenceId": "27bbb808-0a32-42d9-bb61-98e4cef73250",
+                  "originatingHearingId": "7f1c2a4e-0000-4000-8000-000000000001",
+                  "sequenceNumber": 90
+                },
+                "convictionDate": "2026-08-13",
+                "id": "27bbb808-0a32-42d9-bb61-98e4cef73250",
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "listingNumber": 1,
+                "modeOfTrial": "Summary",
+                "offenceCode": "RT88333",
+                "offenceDefinitionId": "200965c2-c7ab-33f8-a784-3ff35d88a5bb",
+                "offenceLegislation": "Contrary to section 103(1)(b) of the Road Traffic Act 1988 and Schedule 2 to the Road Traffic Offenders Act 1988.",
+                "offenceTitle": "Drive whilst disqualified",
+                "orderIndex": 3,
+                "plea": {
+                  "offenceId": "27bbb808-0a32-42d9-bb61-98e4cef73250",
+                  "originatingHearingId": "7f1c2a4e-0000-4000-8000-000000000001",
+                  "pleaDate": "2026-08-13",
+                  "pleaValue": "GUILTY"
+                },
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2026-08-04",
+                "wording": "Synthetic offence wording."
+              }
+            ],
+            "personDefendant": {
+              "arrestSummonsNumber": "SYNTHASN0000000000001",
+              "personDetails": {
+                "address": {
+                  "address1": "1 Synthetic Street"
+                },
+                "documentationLanguageNeeds": "ENGLISH",
+                "firstName": "SampleFirst3",
+                "gender": "NOT_SPECIFIED",
+                "lastName": "SampleLast3",
+                "title": "Mx"
+              }
+            },
+            "proceedingsConcluded": false,
+            "prosecutionCaseId": "c45897e2-d2e6-4b1a-85c5-186ede53f178"
+          },
+          {
+            "associatedPersons": [],
+            "courtProceedingsInitiated": "2026-08-11T10:41:33.138Z",
+            "id": "7c96d855-58f8-41dc-8942-5ecae87449c7",
+            "masterDefendantId": "7c96d855-58f8-41dc-8942-5ecae87449c7",
+            "offences": [
+              {
+                "chargeDate": "2026-08-11",
+                "convictionDate": "2026-08-13",
+                "count": 0,
+                "endorsableFlag": false,
+                "id": "764ed3d7-7a18-435f-89b6-52c504f629db",
+                "indicatedPlea": {
+                  "indicatedPleaDate": "2026-08-13",
+                  "indicatedPleaValue": "INDICATED_GUILTY",
+                  "offenceId": "764ed3d7-7a18-435f-89b6-52c504f629db",
+                  "source": "IN_COURT"
+                },
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "listingNumber": 2,
+                "modeOfTrial": "Either Way",
+                "offenceCode": "TH68026",
+                "offenceDefinitionId": "ae95d2fc-00eb-3393-a834-c1505bf97edf",
+                "offenceLegislation": "Contrary to section 9(1)(a) of the Theft Act 1968.",
+                "offenceLegislationWelsh": "Yn groes i Adran 9(1)(a) Deddf Dwyn 1968.",
+                "offenceTitle": "Burglary dwelling - with intent to steal",
+                "offenceTitleWelsh": "Bwrglera mewn annedd - gan fwriadu dwyn",
+                "orderIndex": 1,
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2026-08-03",
+                "wording": "Synthetic offence wording."
+              },
+              {
+                "allocationDecision": {
+                  "allocationDecisionDate": "2026-08-13",
+                  "motReasonCode": "01",
+                  "motReasonDescription": "Summary-only offence",
+                  "motReasonId": "b8c37e33-defd-351c-b91e-1e03e51657da",
+                  "offenceId": "f5220108-6c0a-4a41-a7c5-60f33660224f",
+                  "originatingHearingId": "7f1c2a4e-0000-4000-8000-000000000001",
+                  "sequenceNumber": 90
+                },
+                "convictionDate": "2026-08-13",
+                "id": "f5220108-6c0a-4a41-a7c5-60f33660224f",
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "listingNumber": 1,
+                "modeOfTrial": "Summary",
+                "offenceCode": "RT88333",
+                "offenceDefinitionId": "200965c2-c7ab-33f8-a784-3ff35d88a5bb",
+                "offenceLegislation": "Contrary to section 103(1)(b) of the Road Traffic Act 1988 and Schedule 2 to the Road Traffic Offenders Act 1988.",
+                "offenceTitle": "Drive whilst disqualified",
+                "orderIndex": 3,
+                "plea": {
+                  "offenceId": "f5220108-6c0a-4a41-a7c5-60f33660224f",
+                  "originatingHearingId": "7f1c2a4e-0000-4000-8000-000000000001",
+                  "pleaDate": "2026-08-13",
+                  "pleaValue": "GUILTY"
+                },
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2026-08-04",
+                "wording": "Synthetic offence wording."
+              },
+              {
+                "convictionDate": "2026-08-13",
+                "id": "8afb6af1-3479-4330-a2c0-d275318f1c1c",
+                "indicatedPlea": {
+                  "indicatedPleaDate": "2026-08-13",
+                  "indicatedPleaValue": "INDICATED_GUILTY",
+                  "offenceId": "8afb6af1-3479-4330-a2c0-d275318f1c1c",
+                  "source": "IN_COURT"
+                },
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "listingNumber": 1,
+                "modeOfTrial": "Either Way",
+                "offenceCode": "TH68010",
+                "offenceDefinitionId": "30fc2577-3c0e-3e51-bf3c-8d758c45474d",
+                "offenceLegislation": "Contrary to section 1(1) and 7 of the Theft Act 1968.",
+                "offenceTitle": "Theft from a shop",
+                "orderIndex": 2,
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2026-08-04",
+                "wording": "Synthetic offence wording."
+              }
+            ],
+            "personDefendant": {
+              "arrestSummonsNumber": "SYNTHASN0000000000001",
+              "personDetails": {
+                "address": {
+                  "address1": "1 Synthetic Street"
+                },
+                "documentationLanguageNeeds": "ENGLISH",
+                "firstName": "SampleFirst1",
+                "gender": "NOT_SPECIFIED",
+                "lastName": "SampleLast1",
+                "title": "Mx"
+              }
+            },
+            "proceedingsConcluded": false,
+            "prosecutionCaseId": "c45897e2-d2e6-4b1a-85c5-186ede53f178"
+          }
+        ],
+        "id": "c45897e2-d2e6-4b1a-85c5-186ede53f178",
+        "initiationCode": "Q",
+        "originatingOrganisation": "0520000",
+        "prosecutionCaseIdentifier": {
+          "prosecutionAuthorityCode": "AVSPF",
+          "prosecutionAuthorityId": "bccf3481-a538-34a7-b351-e9649b82f2b6",
+          "caseURN": "SYNTHURN0003"
+        }
+      },
+      {
+        "caseMarkers": [],
+        "defendants": [
+          {
+            "associatedPersons": [],
+            "courtProceedingsInitiated": "2024-06-25T07:26:05.420Z",
+            "id": "55dc03b2-d9a8-40a6-ae0e-da39bf37950a",
+            "masterDefendantId": "55dc03b2-d9a8-40a6-ae0e-da39bf37950a",
+            "offences": [
+              {
+                "chargeDate": "2024-06-24",
+                "convictionDate": "2026-08-13",
+                "count": 0,
+                "endDate": "2023-09-14",
+                "endorsableFlag": false,
+                "id": "4fd92632-751c-4507-9640-7e4f76225861",
+                "indicatedPlea": {
+                  "indicatedPleaDate": "2026-08-13",
+                  "indicatedPleaValue": "INDICATED_GUILTY",
+                  "offenceId": "4fd92632-751c-4507-9640-7e4f76225861",
+                  "source": "IN_COURT"
+                },
+                "introducedAfterInitialProceedings": false,
+                "isDiscontinued": false,
+                "modeOfTrial": "Either Way",
+                "offenceCode": "SS92035",
+                "offenceDefinitionId": "cf042f3a-c7c6-3644-ba6f-f429980c61d9",
+                "offenceLegislation": "Contrary to section 114 of the Social Security Administration Act 1992.",
+                "offenceLegislationWelsh": "Yn groes i adran 114 Deddf Gweinyddu Nawdd Cymdeithasol 1992.",
+                "offenceTitle": "Fraudulently evade National Insurance contributions",
+                "offenceTitleWelsh": "Osgoi cyfraniadau Yswiriant Gwladol trwy dwyll",
+                "orderIndex": 1,
+                "proceedingsConcluded": false,
+                "reportingRestrictions": [],
+                "startDate": "2022-12-01",
+                "wording": "Synthetic offence wording."
+              }
+            ],
+            "personDefendant": {
+              "arrestSummonsNumber": "SYNTHASN0000000000001",
+              "personDetails": {
+                "address": {
+                  "address1": "1 Synthetic Street",
+                  "postcode": "ZZ1 1ZZ"
+                },
+                "dateOfBirth": "1980-01-01",
+                "documentationLanguageNeeds": "ENGLISH",
+                "firstName": "SampleFirst1",
+                "gender": "NOT_SPECIFIED",
+                "lastName": "SampleLast1",
+                "title": "Mx"
+              }
+            },
+            "proceedingsConcluded": false,
+            "prosecutionCaseId": "4d61006a-1977-400a-9170-300bf95dbdba"
+          }
+        ],
+        "id": "4d61006a-1977-400a-9170-300bf95dbdba",
+        "initiationCode": "Q",
+        "originatingOrganisation": "G77DS00",
+        "prosecutionCaseIdentifier": {
+          "prosecutionAuthorityCode": "DWP",
+          "prosecutionAuthorityId": "8ddbdcf2-d7b3-318c-81d7-8a0a99c01773",
+          "caseURN": "SYNTHURN0002"
+        }
+      }
+    ],
+    "prosecutionCounsels": [],
+    "respondentCounsels": [],
+    "type": {
+      "description": "Plea",
+      "id": "511fe0a3-1391-4954-8158-6b10eed0dad9"
+    },
+    "youthCourtDefendantIds": []
+  },
+  "hearingState": "INITIALISED",
+  "witnesses": [],
+  "relatedApplicationId": "2976658f-fea2-4c0e-8de2-e8d174f36fca",
+  "courtApplicationAdditionalFields": {
+    "c814ddcf-0ad2-4fc1-bb00-feba8e98b696": {
+      "amendmentAllowed": true
+    },
+    "2976658f-fea2-4c0e-8de2-e8d174f36fca": {
+      "amendmentAllowed": true
+    }
+  }
+}

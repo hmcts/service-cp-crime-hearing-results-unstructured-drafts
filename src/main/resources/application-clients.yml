@@ -1,0 +1,14 @@
+# Outbound calls to the CP context APIs through the gateway, as CDKS (application-clients.yml).
+# Imported by application.yaml. Environment keys start with CP_UD_; CP_UD_BASE_URL is the same key
+# the authorisation filter uses for usersgroups.
+cqrs:
+  client:
+    base-url: ${CP_UD_BASE_URL:http://localhost:8080}
+    # Hearing is called while the user waits, once per load and save, with no retry
+    connect-timeout-ms: ${CP_UD_CQRS_CONNECTION_TIMEOUT_MS:2000}
+    read-timeout-ms: ${CP_UD_CQRS_READ_TIMEOUT_MS:5000}
+    headers:
+      cjs-cppuid: ${CP_UD_CJSCPPUID_HEADER:CJSCPPUID}
+    hearing:
+      get-hearing-accept-header: "application/vnd.hearing.get.hearing+json"
+      get-hearing-path: "/hearing-query-api/query/api/rest/hearing/hearings/{hearingId}"

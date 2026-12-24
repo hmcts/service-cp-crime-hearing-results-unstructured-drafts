@@ -47,7 +47,7 @@ cp-task-manager, no Service Bus, no new Drools rule, no new route.
 | OQ-016, OQ-017 If-Match and order of checks | no | Strong quoted or bare digits only; anything else never matches (409); blank = missing (428). Order: binding → structure (400) → hearing (403/502/503) → If-Match (409) → all 422 rules together → write (409 on race) | ADR-008 |
 | OQ-015 counting characters | no | `String.length()` (UTF-16 code units), as the browser counts | ADR-009 |
 | — persistence and locking | — | JPA `@Version` on `row_version`, status checked on the managed entity, first save persisted (not merged) with version 1; HTTP calls before the one write transaction; no task manager | ADR-010 |
-| — outbound HTTP | — | Apache HttpClient 5 as CDKS (`RestClientFactoryConfig`), automatic retries off; one `RestClient` per dependency, built from Boot's `RestClient.Builder` | ADR-011 |
+| — outbound HTTP | — | Apache HttpClient 5 as CDKS (`RestClientFactoryConfig`), automatic retries off; one `cqrsRestClient` for the gateway, built with the static `RestClient.builder()` as CDKS | ADR-011 |
 | — request strictness | — | Check what the client sends, drop what it sends extra, never fill in what it leaves out: unknown properties ignored (Spring default), IDs not in the hearing removed, a subset saved as sent; client DTOs ignore unknown fields; missing `cases`/`applications` treated as empty (OQ-026) | ADR-012, ADR-006 |
 | OQ-006, OQ-018, OQ-019 | no | Discard stays 501; emergency switch arrives with submit; first save after submit copies `submission_id`, `based_on_id`, the reason exemption and the version's reason wording only | ADR-013 |
 
@@ -319,7 +319,7 @@ review). **New** unless marked *changed*.
 | `services/SubmissionQueryService` | `@Transactional(readOnly = true)` `currentState(hearingId, day)` → `DayState` (draft row, latest SUBMITTED row, its `submission_email` row, `basedOnVersion`) | FR-002 to FR-005 |
 | `services/SubmissionWriter` | `@Transactional` `save(…, expectedRowVersion)`: for a first save, `EntityManager.persist` of a new draft with `rowVersion` 1, then flush; otherwise load the managed draft (status `DRAFT`), compare `rowVersion` with `If-Match`, apply values, flush (`@Version` check). Returns the new `row_version` or throws `DraftChangedException` | FR-013 to FR-017 |
 | `services/DayState` | Record: `Optional<Submission> draft`, `Optional<Submission> latestSubmitted`, `Optional<SubmissionEmail> latestEmail`, `Integer basedOnVersion`; derives `status()` and `currentVersion()` | FR-002 to FR-004, FR-012 |
-| `services/HearingCheckService` | Pure function: `filter(SubmissionContent, HearingSnapshot, LogContext)` → `FilterResult(content, removals)`; the LLD §4.2 algorithm (§9) | FR-021 to FR-024 |
+| `services/HearingCheckService` | The one hearing check helper (CRA-498): `check(hearingId, hearingDay, userId, SubmissionContent, Operation)` calls `HearingClient` as the user and applies the LLD §4.2 algorithm (§9); returns `Optional<Result(hearing snapshot, checked content, removals by kind)>`, empty when hearing does not know the hearing. Nested `Operation` (`LOAD`, `SAVE`) and `Kind` enums | FR-020 to FR-024 |
 | `services/DraftStructureValidator` | The `if`/`then`/`contains` rules the generated code does not enforce (400) | FR-029 |
 | `services/DraftRulesValidator` | Collects 422 `RuleError`s: `HEARING_DAY_NOT_FOUND`, `NOT_MAGISTRATES_HEARING`, `TEXT_TOO_LONG` (with field paths), `REASON_REQUIRED` | FR-013, FR-030, FR-031, FR-034 |
 | `services/ReasonForUseService` | Exemption, switch, reference data call, `REASON_INVALID`, wording for `reason_for_use_text` | FR-032, FR-033 |
@@ -335,14 +335,14 @@ review). **New** unless marked *changed*.
 | `domain/content/SubmissionContent`, `ContentCase`, `ContentDefendant`, `ContentOffence`, `ContentApplication` | Records for the jsonb tree, `schemaVersion` 1 (§5.2); `toString()` overridden to print IDs only | FR-037, NFR-001 |
 | `repo/SubmissionRepository` | Spring Data JPA, queries in §5.3 | — |
 | `repo/SubmissionEmailRepository` | `JpaRepository<SubmissionEmail, SubmissionEmailId>` | FR-005 |
-| `clients/common/CQRSClientProperties` | `@ConfigurationProperties("cqrs.client")` record: `baseUrl`, `headers.cjsCppuid` (as CDKS) | — |
-| `clients/hearing/HearingClient`, `HearingClientImpl`, `HearingClientConfig` | `Optional<HearingSnapshot> getHearing(UUID hearingId, UUID userId)`; config record `cqrs.client.hearing` (path, Accept, timeouts) | FR-020, FR-027 |
-| `clients/hearing/dto/*` | Response subset records (§6.2), `@JsonIgnoreProperties(ignoreUnknown = true)`; `HearingSnapshot` and its views | FR-021 |
-| `clients/hearing/mapper/HearingDtoMapper` | DTO → `HearingSnapshot` (sitting days as Europe/London dates, name and URN rules) | FR-021, FR-025 |
+| `clients/common/CQRSClientProperties` | `@ConfigurationProperties("cqrs.client")` record: `baseUrl`, `connectTimeoutMs`, `readTimeoutMs`, `headers.cjsCppuid` (as CDKS) | — |
+| `clients/hearing/HearingClient`, `HearingClientImpl`, `HearingClientConfig` | `Optional<HearingSnapshot> getHearing(UUID hearingId, String userId)` (`userId` as CDKS); config record `cqrs.client.hearing` (`getHearingPath`, `getHearingAcceptHeader`) | FR-020, FR-027 |
+| `clients/hearing/dto/HearingResponse`, `HearingSnapshot` | `HearingResponse`: the response subset (§6.2) as nested records in one file; unknown fields ignored (Jackson 3 default). `HearingSnapshot`: what the service uses, IDs only, with nested `DayLocation`, `DefendantView`, `ApplicationView` | FR-021 |
+| `clients/hearing/mapper/HearingDtoMapper` | DTO → `HearingSnapshot` (sitting days as Europe/London dates, court centre and room fallback, keys of §6.3). Name and URN rules are added by Story 4 | FR-021 |
 | `clients/referencedata/ReferenceDataClient`, `ReferenceDataClientImpl`, `ReferenceDataClientConfig` | `List<ReasonForUse> getReasonsForUse(LocalDate date)` as the system user | FR-032 |
 | `clients/referencedata/dto/*` | `ReasonsForUseResponse`, `ReasonForUseEntry` (proposed §5.1 shape) | FR-032 |
-| `clients/config/ClientsConfig` | `@EnableConfigurationProperties`; two `RestClient` beans, `hearingRestClient` and `referenceDataRestClient`; registers the client beans once (CDKS registers `HearingClientImpl` both as `@Component` and `@Bean`; do not copy that) | — |
-| `http/RestClientFactoryConfig` | As CDKS: pooled Apache HttpClient 5 (`PoolingHttpClientConnectionManager`, `CloseableHttpClient` with automatic retries off); `hearingRestClient` and `referenceDataRestClient`, each an `HttpComponentsClientHttpRequestFactory` with its timeouts, built from Boot's `RestClient.Builder` (ADR-011) | NFR-003 |
+| `clients/config/ClientsConfig` | CDKS's `CdkClientsConfig` and `ExternalClientsConfig` in one class: `@EnableConfigurationProperties`; the `cqrsRestClient` bean; registers each client bean once (CDKS registers `HearingClientImpl` both as `@Component` and `@Bean`; not copied) | — |
+| `http/RestClientFactoryConfig` | As CDKS: pooled Apache HttpClient 5 (`PoolingHttpClientConnectionManager`, a `CloseableHttpClient` per `RestClient` with automatic retries off) and `RestClientFactory.build(baseUrl, defaultHeaders, connectTimeout, readTimeout)` with the static `RestClient.builder()`; CDKS's payload debug-logging option is left out (ADR-011) | NFR-003 |
 | `http/CorrelationIdInterceptor` | Copies the inbound `CPPCLIENTCORRELATIONID` (sanitised as CDKS `CorrelationIds.sanitise`: `[A-Za-z0-9._:-]{1,64}`) to outbound calls; generates none, writes no MDC | — |
 | `config/TimeConfig` | `Clock` bean (UTC) and the business zone `Europe/London` | OQ-014 |
 | `util/EntityTags` | Parses `If-Match` and formats `ETag` (ADR-008) | FR-011, FR-012 |
@@ -455,46 +455,56 @@ UPDATE submission
 | Action | `hearing.get.hearing` (`hearing-query-api.raml`, `/hearings/{hearingId}`) |
 | Request | `GET {CP_UD_BASE_URL}/hearing-query-api/query/api/rest/hearing/hearings/{hearingId}` |
 | Headers | `Accept: application/vnd.hearing.get.hearing+json` (outbound vendor type is allowed, constraint in 01), `CJSCPPUID: <caller>` (header name from `cqrs.client.headers.cjs-cppuid`, as CDKS), `CPPCLIENTCORRELATIONID` when the inbound request had one |
-| Timeouts | connect 2 s, read 5 s (`CP_UD_HEARING_*`); **no retry** (HttpClient 5 automatic retries switched off; nothing else wraps it) |
+| Configuration | `src/main/resources/application-clients.yml` (`cqrs.client.*`, as CDKS), imported by `application.yaml` (§15) |
+| Timeouts | the gateway client's: connect 2 s, read 5 s (`CP_UD_CQRS_CONNECTION_TIMEOUT_MS`, `CP_UD_CQRS_READ_TIMEOUT_MS`, as CDKS's `cqrs.client` keys); **no retry** (HttpClient 5 automatic retries switched off; nothing else wraps it) |
 | Calls | exactly one per load and per save (FR-020, AC-024) |
 
-### 6.2 DTO subset (`clients/hearing/dto`, records, unknown fields ignored)
+### 6.2 DTO subset (`clients/hearing/dto/HearingResponse`, nested records, unknown fields ignored)
+
+Only what the hearing check compares and what a save stores (CRA-497: "map only what we need, as
+CDKS"). Every other field of the answer is ignored when read and never held.
 
 ```
 HearingResponse { Hearing hearing }
 Hearing { UUID id; String jurisdictionType; CourtCentre courtCentre; List<HearingDay> hearingDays;
           List<ProsecutionCase> prosecutionCases; List<CourtApplication> courtApplications }
 CourtCentre { UUID id; UUID roomId }
-HearingDay { OffsetDateTime sittingDay; Boolean isCancelled; UUID courtCentreId; UUID courtRoomId }
-ProsecutionCase { UUID id; ProsecutionCaseIdentifier prosecutionCaseIdentifier; List<Defendant> defendants }
-ProsecutionCaseIdentifier { String caseURN; String prosecutionAuthorityReference }
-Defendant { UUID id; UUID masterDefendantId; PersonDefendant personDefendant;
-            LegalEntityDefendant legalEntityDefendant; List<Offence> offences }
-PersonDefendant { PersonDetails personDetails }      PersonDetails { String firstName; String lastName }
-LegalEntityDefendant { Organisation organisation }   Organisation { String name }
+HearingDay { Instant sittingDay; Boolean isCancelled; UUID courtCentreId; UUID courtRoomId }
+ProsecutionCase { UUID id; List<Defendant> defendants }
+Defendant { UUID id; UUID masterDefendantId; List<Offence> offences }
 Offence { UUID id }
-CourtApplication { UUID id; CourtApplicationParty subject; List<CourtApplicationCase> courtApplicationCases;
+CourtApplication { UUID id; Subject subject; List<CourtApplicationCase> courtApplicationCases;
                    CourtOrder courtOrder }
-CourtApplicationParty { MasterDefendant masterDefendant }   MasterDefendant { UUID masterDefendantId }
+Subject { MasterDefendant masterDefendant }   MasterDefendant { UUID masterDefendantId }
 CourtApplicationCase { UUID prosecutionCaseId; List<Offence> offences }
 CourtOrder { List<CourtOrderOffence> courtOrderOffences }   CourtOrderOffence { UUID prosecutionCaseId; Offence offence }
 ```
 
 Field names follow the hearing schema (`hearing.get.hearing.json` → core `hearing.json`;
-`HearingDay` entity has `sittingDay`, `isCancelled`, `courtCentreId`, `courtRoomId`). The records
-holding names override `toString()` (NFR-001). Only IDs are needed from offences: number, title and
-wording are taken as the UI sends them (FR-026).
+`HearingDay` entity has `sittingDay`, `isCancelled`, `courtCentreId`, `courtRoomId`). Only IDs are
+needed from offences: number, title and wording are taken as the UI sends them (FR-026).
+
+**Names and URNs are not read yet.** The check does not need them. Story 4 (load, CRA-499) adds
+`ProsecutionCaseIdentifier { caseURN; prosecutionAuthorityReference }`, `personDefendant.personDetails
+{ firstName; lastName }` and `legalEntityDefendant.organisation.name` to these records, with the
+rules of §6.3 and `toString()` overrides (NFR-001), when the response needs them.
 
 ### 6.3 `HearingDtoMapper` → `HearingSnapshot`
 
+`HearingSnapshot(hearingId, magistrates, sittingDays, cases, applications)`, IDs only. A missing
+list reads as empty; entries without an ID are skipped.
+
 | Snapshot field | Rule |
 |---|---|
-| `magistrates` | `jurisdictionType` equals `MAGISTRATES` (ADR-007) |
-| `sittingDays` | for each `hearingDays[]` with `isCancelled` not `true`: `sittingDay` converted to a Europe/London date (ADR-004) |
-| `dayLocation(date)` | that entry's `courtCentreId`/`courtRoomId`, each falling back to `courtCentre.id`/`courtCentre.roomId` (ADR-005) |
-| `cases` | `caseId` → `CaseView(urn, defendants)`; `urn` = `caseURN`, else `prosecutionAuthorityReference` (SPI cases) |
-| `defendants` | `defendantId` (the case's `defendants[].id`) → `DefendantView(masterDefendantId, displayName, offenceIds)`; `displayName` = `firstName` + space + upper-cased `lastName` (Locale.UK), as the contract example "Sam SAMPLE", else `organisation.name` |
-| `applications` | `applicationId` → `ApplicationView(subjectMasterDefendantId, linkedCaseIds, clonedOffenceIds)`; `linkedCaseIds` = `courtApplicationCases[].prosecutionCaseId` ∪ `courtOrder.courtOrderOffences[].prosecutionCaseId`; `clonedOffenceIds` = `courtApplicationCases[].offences[].id` ∪ `courtOrder.courtOrderOffences[].offence.id` (ADR-006; confirm on SIT, LLD §10 "Data to check on SIT") |
+| `magistrates` | `jurisdictionType` equals `MAGISTRATES` (ADR-007); missing or anything else is not Magistrates' |
+| `sittingDays` | `Map<LocalDate, DayLocation>`: for each `hearingDays[]` with `isCancelled` not `true`, `sittingDay` converted to a Europe/London date (ADR-004); the first entry of a date wins |
+| `DayLocation` | that entry's `courtCentreId`/`courtRoomId`, each falling back to `courtCentre.id`/`courtCentre.roomId` (ADR-005); `null` where neither has one, never invented |
+| `cases` | `caseId` → (the case's `defendants[].id` → `DefendantView(masterDefendantId, offenceIds)`) |
+| `applications` | `applicationId` → `ApplicationView(subjectMasterDefendantId, linkedCaseIds, clonedOffenceIds)`; `subjectMasterDefendantId` = `subject.masterDefendant.masterDefendantId`; `linkedCaseIds` = `courtApplicationCases[].prosecutionCaseId` ∪ `courtOrder.courtOrderOffences[].prosecutionCaseId`; `clonedOffenceIds` = `courtApplicationCases[].offences[].id` ∪ `courtOrder.courtOrderOffences[].offence.id` (ADR-006; confirm on SIT, LLD §10 "Data to check on SIT") |
+
+Added by Story 4 (load), which displays them (§6.2): a case's `urn` = `caseURN`, else
+`prosecutionAuthorityReference` (SPI cases); a defendant's `displayName` = `firstName` + space +
+upper-cased `lastName` (Locale.UK), as the contract example "Sam SAMPLE", else `organisation.name`.
 
 **Checked against a sample `hearing.get.hearing` response (supplied by the requester, 23 Dec 2026;
 structure and IDs compared only, no values copied).** It is a Magistrates' plea hearing with
@@ -517,7 +527,7 @@ breach (`COMMISSION_OF_NEW_OFFENCE_BREACH`). It confirms:
   within their scope (that defendant, that application) and must never be required to be unique
   across the tree.
 
-The WireMock bodies (§16) follow this structure with synthetic values.
+The WireMock body `hearing-magistrates.json` (§16) **is** this sample: every field and ID kept, with names, dates of birth, addresses, postcodes, the email, the arrest summons number, URNs and case references and offence wording replaced by synthetic values, and the hearing ID set to H1.
 
 ### 6.4 Failure mapping (ADR-004)
 
@@ -541,7 +551,7 @@ Logged at WARN with hearing ID, outcome and HTTP status only; never the response
 | Request | `GET {CP_UD_BASE_URL}/referencedata-query-api/query/api/rest/referencedata/unstructured-draft-reasons?date={Europe/London today}` |
 | Headers | `Accept: application/vnd.referencedata.query.unstructured-draft-reasons+json`, `CJSCPPUID: <UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID>` (never the caller's, AC-039) |
 | Response (proposed) | `{ "unstructuredDraftReasons": [ { "id", "reasonCode", "reasonText", "seqNo", "includeInNotifications", "validFrom", "validTo" } ] }` — wrapper and field names are the one class to change when TC-8 confirms them |
-| Timeouts | connect 1 s, read 2 s (`CP_UD_REFERENCE_DATA_*`); no retry; **not cached** (§5, §8) |
+| Timeouts | the gateway client's (`cqrsRestClient`, as CDKS: one client for every CP context API): connect 2 s, read 5 s; no retry; **not cached** (§5, §8) |
 | Failures | timeout or connection failure → `503 DEPENDENCY_UNAVAILABLE`; any non-`200`, unparseable body, entry without `reasonCode` → `502 DEPENDENCY_FAILED` (AC-042). A `403` or `404` means our system user or the dataset is not set up, so it is 502, not a user-facing 403 |
 
 `ReasonForUseService.check(code, exemption)` (ADR-003):
@@ -565,7 +575,7 @@ Logged at WARN with hearing ID, outcome and HTTP status only; never the response
 | L1 | Filters; binding of `hearingId` (UUID) and `hearingDay` (ISO date) | 401/403 (filters); 400 `INVALID_REQUEST` |
 | L2 | `HearingClient.getHearing(hearingId, caller)` | 403 / 502 / 503; not found → 502 `DEPENDENCY_FAILED` (ADR-004) |
 | L3 | `SubmissionQueryService.currentState(hearingId, hearingDay)` | — |
-| L4 | If a draft (or, dormant, latest version) exists: `HearingCheckService.filter(content, snapshot)`; removals logged; **nothing written** (FR-007, AC-007) | — |
+| L4 | If a draft (or, dormant, latest version) exists: its content goes through `HearingCheckService.check(…, LOAD)` (L2's hearing call is that check's call); removals logged; **nothing written** (FR-007, AC-007) | — |
 | L5 | `SubmissionStateAssembler` (§10) | — |
 | L6 | `200`, `ETag: "<draftVersion>"` | — |
 
@@ -583,7 +593,7 @@ No reference data call on load (NFR-002).
 | S6 | `currentState`; compare If-Match with `currentVersion()` (`0` / draft `row_version` / latest version `row_version`) | 409 `DRAFT_CHANGED` (+ `updatedBy`/`updatedAt` when a row exists) | FR-012; AC-012, AC-013 |
 | S7 | `DraftRulesValidator`: `HEARING_DAY_NOT_FOUND` (no snapshot, or the day does not sit — **every** save, §4.2 "a request fails only when the hearing no longer sits that day"); `NOT_MAGISTRATES_HEARING` (first save only, snapshot present); `TEXT_TOO_LONG` per field on the tree as sent; `REASON_REQUIRED`; then `ReasonForUseService` for `REASON_INVALID` | collected | FR-013, FR-030, FR-031, FR-032 |
 | S8 | Any errors from S7 → one 422 `RULES_FAILED` with all of them | 422 | FR-034, AC-043 |
-| S9 | `HearingCheckService.filter(request content, snapshot)`; removals logged | — | FR-021 to FR-024 |
+| S9 | `HearingCheckService.check(…, SAVE)` on the request content (S-step hearing call and filter in one); removals logged | — | FR-021 to FR-024 |
 | S10 | Court centre and room for the day (ADR-005); `AnnouncedTimes.parse` | 502 when no room | FR-013, FR-036 |
 | S11 | `SubmissionWriter`: persist (first save, or dormant after-submit) or update of the managed entity (`@Version`) | 409 on unique index or optimistic lock failure | FR-013 to FR-017; AC-014, AC-017 |
 | S12 | Assemble from the written values + snapshot + the latest version read in S6 (no second read) | — | FR-010, AC-019 |
@@ -772,26 +782,30 @@ own migrations, not to `V100x` (CLAUDE.md Database Rules).
 
 ## 15. Configuration
 
-New settings (to add in Stage 3; all environment keys `CP_UD_`, values here are placeholders or
-non-secret defaults):
+Outbound client settings live in `src/main/resources/application-clients.yml`, imported by
+`application.yaml` (`spring.config.import: optional:classpath:application-clients.yml`), as CDKS
+keeps them. Environment keys start with `CP_UD_`; values here are placeholders or non-secret
+defaults.
 
 ```yaml
+# application-clients.yml (CRA-497)
 cqrs:
   client:
     base-url: ${CP_UD_BASE_URL:http://localhost:8080}   # existing key, already used for usersgroups
+    connect-timeout-ms: ${CP_UD_CQRS_CONNECTION_TIMEOUT_MS:2000}
+    read-timeout-ms: ${CP_UD_CQRS_READ_TIMEOUT_MS:5000}
     headers:
-      cjs-cppuid: CJSCPPUID
+      cjs-cppuid: ${CP_UD_CJSCPPUID_HEADER:CJSCPPUID}       # as CDKS's CP_CDK_CJSCPPUID_HEADER
     hearing:
-      get-hearing-path: /hearing-query-api/query/api/rest/hearing/hearings/{hearingId}
-      get-hearing-accept-header: application/vnd.hearing.get.hearing+json
-      connect-timeout-ms: ${CP_UD_HEARING_CONNECT_TIMEOUT_MS:2000}
-      read-timeout-ms: ${CP_UD_HEARING_READ_TIMEOUT_MS:5000}
-    referencedata:
+      get-hearing-accept-header: "application/vnd.hearing.get.hearing+json"
+      get-hearing-path: "/hearing-query-api/query/api/rest/hearing/hearings/{hearingId}"
+    referencedata:                                         # Story 6
       reasons-path: /referencedata-query-api/query/api/rest/referencedata/unstructured-draft-reasons
       reasons-accept-header: application/vnd.referencedata.query.unstructured-draft-reasons+json
-      connect-timeout-ms: ${CP_UD_REFERENCE_DATA_CONNECT_TIMEOUT_MS:1000}
-      read-timeout-ms: ${CP_UD_REFERENCE_DATA_READ_TIMEOUT_MS:2000}
+```
 
+```yaml
+# application.yaml (Story 6)
 unstructured-drafts:
   business-zone: Europe/London
   reasons-validation-enabled: ${CP_UD_REASONS_VALIDATION_ENABLED:false}  # ADR-003, temporary
@@ -802,7 +816,8 @@ unstructured-drafts:
 | `CP_UD_BASE_URL` | already present | gateway base for usersgroups, hearing and reference data |
 | `UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID` | **already in Flux** | the System Users member the service uses for reference data (§4.9). Read as CDKS reads `CASEDOCUMENTKNOWLEDGE_SYSTEM_USER_ID`: `util/EnvironmentUtil.getSystemUserId(Environment)`, at the point of the call, `IllegalStateException` if missing or not a UUID. A platform-set key, so it keeps its own name (not `CP_UD_`) |
 | `CP_UD_REASONS_VALIDATION_ENABLED` | **no** (default `false`); set `true` per environment once TC-8 is live there | ADR-003 |
-| `CP_UD_HEARING_CONNECT_TIMEOUT_MS`, `CP_UD_HEARING_READ_TIMEOUT_MS`, `CP_UD_REFERENCE_DATA_CONNECT_TIMEOUT_MS`, `CP_UD_REFERENCE_DATA_READ_TIMEOUT_MS` | optional | defaults as above |
+| `CP_UD_CQRS_CONNECTION_TIMEOUT_MS`, `CP_UD_CQRS_READ_TIMEOUT_MS` | optional | defaults 2000 and 5000 ms, as above (CDKS's `CP_CDK_CQRS_*` with this service's prefix) |
+| `CP_UD_CJSCPPUID_HEADER` | optional | default `CJSCPPUID` (CDKS sets `CP_CDK_CJSCPPUID_HEADER: CJSCPPUID` in `cpp-aks-deploy`; not needed here) |
 
 Paths, media types and the zone are code-level constants in YAML, not environment keys. Tests set
 `UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID` in `src/test/resources/application.properties` (loaded beside the main `application.yaml`,
@@ -827,29 +842,21 @@ Existing, unchanged: `usersgroups-permissions-cpr-user.json` (`1111…`, CPR per
 `usersgroups-permissions-system-user.json` (`2222…`, System Users),
 `usersgroups-permissions.json` (any other user, no permissions).
 
-New hearing stubs (`mappings/` + `__files/`), each matched on `urlPath`
-`/hearing-query-api/query/api/rest/hearing/hearings/<id>`:
+Hearing stub (CRA-497), matched on `urlPath`
+`/hearing-query-api/query/api/rest/hearing/hearings/7f1c2a4e-0000-4000-8000-000000000001`, `Accept`
+`application/vnd.hearing.get.hearing+json` and any `CJSCPPUID`:
 
 | File | Hearing ID | Answer | Used by |
 |---|---|---|---|
-| `hearing-magistrates.json` | `7f1c2a4e-0000-4000-8000-000000000001` (the ID `StubControllersIT` and `container-smoke.sh` already use) | 200; `MAGISTRATES`; days 2026-12-01 and 2026-12-02 sitting; two cases (one with two defendants, one defendant on both cases with the same `masterDefendantId`), offences; one breach application with subject master defendant, one linked case, two cloned offences under `courtApplicationCases[].offences` | AC-001, AC-003, AC-010, AC-019, AC-023, AC-025 to AC-029, AC-031 |
-| `hearing-crown.json` | `…000000000002` | 200; `CROWN`; 2026-12-01 sitting | AC-015 |
-| `hearing-not-sitting.json` | `…000000000003` | 200; `MAGISTRATES`; 2026-12-01 `isCancelled: true`, 2026-12-05 sitting | AC-009, AC-016 |
-| `hearing-not-found.json` | `…000000000004` | 200 `{}` | AC-016, AC-050, ADR-004 |
-| `hearing-forbidden.json` | `…000000000005` | 403 | AC-033 |
-| `hearing-timeout.json` | `…000000000006` | 200 after `fixedDelayMilliseconds: 7000` (ITs lower the read timeout to about 500 ms) | AC-034 |
-| `hearing-error.json` | `…000000000007` | 500 | AC-034 |
-| `hearing-unparseable.json` | `…000000000008` | 200, body `not json` | AC-034 |
-| `hearing-404.json` | `…000000000009` | 404 | AC-050, ADR-004 |
-| `hearing-no-room.json` | `…00000000000a` | 200; `MAGISTRATES`; no room on the day's entry or on `courtCentre` | ADR-005 |
-| `hearing-fault.json` | `…00000000000b` | fault `EMPTY_RESPONSE` (proves automatic retries are off: exactly one request) | ADR-011 |
-| `hearing-bst-edge.json` | `…00000000000c` | 200; `sittingDay` `2026-06-30T23:30:00Z` (London 2026-07-01) | ADR-004 |
+| `hearing-magistrates.json` | `7f1c2a4e-0000-4000-8000-000000000001` (H1, the ID `StubControllersIT` and `container-smoke.sh` already use) | 200; the SIT sample answer (§6.3) with synthetic personal values: `MAGISTRATES`; one day, 2026-08-13 sitting, with its court centre and room; three cases (case 1: a defendant whose `id` differs from its `masterDefendantId` M1; case 2: two defendants with three offences each; case 3: M1 itself); a breach application (subject M1, linked to cases 1 and 3, cloned offence in `courtOrder.courtOrderOffences` = case 3's offence) and an application within proceedings (subject case 2's second defendant, linked to case 2, no cloned offences) | `HearingCheckIT`; later ITs (Stories 4, 5, 7) |
 
-`hearing-magistrates.json` (H1) follows the sample `hearing.get.hearing` response (§6.3): the breach
-application's cloned offence sits in `courtOrder.courtOrderOffences` and shares an offence ID with a
-case defendant's offence; a second application uses `courtApplicationCases[].offences`; one case
-defendant's `id` differs from its `masterDefendantId`, and the breach application's `subject.id`
-differs from its `masterDefendantId`. `04-test-specs.md` §2 holds the full fixture detail.
+`HearingFixture` (`src/test/java/.../support`) names its IDs for the tests. The failure answers
+(`{}`, 404, 403, 401, 400, 500, 503, unparseable, a `hearing` without `id`, slow answer, dropped
+connection, nothing listening) are stubbed per test in `HearingClientImplTest` through the
+`WireMockServer` API, not as files. A story that needs one of them through the whole application
+(Stories 4 and 5: Crown, not sitting, not found, forbidden, timeout, error, unparseable, no room,
+BST edge) adds that file then, for a hearing ID of its own (`…0002` to `…000c`, as
+`04-test-specs.md` §2.3 lists).
 
 New reference data stub: `referencedata-unstructured-draft-reasons.json` — `urlPath` as §7, any
 `date`, header `CJSCPPUID` equal to `2222…` → 200 with the seven CRA-485 entries of §5.1;
@@ -867,8 +874,10 @@ Concurrency ITs (AC-014, AC-017) need no stub beyond `hearing-magistrates.json`.
   content records and hearing DTOs are never logged; content and name-holding records override
   `toString()`. Keep `org.hibernate.orm.jdbc.bind` below TRACE (it would print `content`). The
   client debug logging of payloads is not added.
-- **Metrics:** `http.client.requests` and `http.server.requests` come from Spring's observation
-  support once the `RestClient` is built from Boot's `RestClient.Builder` (ADR-011). Two counters:
+- **Metrics:** `http.server.requests` comes from Spring's observation support. Outbound calls
+  use the static `RestClient.builder()` as CDKS (ADR-011, as amended), so they get no
+  `http.client.requests` metric or automatic trace propagation; adding
+  `spring-boot-starter-restclient` and building from its `RestClient.Builder` would bring both. Two counters:
   `unstructured_drafts.draft.saves{outcome=created|updated|conflict|rules_failed|invalid}` and
   `unstructured_drafts.hearing_check.removals{kind, operation}`; and
   `unstructured_drafts.court_room.missing` (ADR-005).
@@ -913,7 +922,9 @@ operations still 501; the 403 cases unchanged.
 | Mappers | MapStruct `componentModel = "spring"` interfaces, default methods where hand mapping is clearer | same | — |
 | Entities | Lombok `@Getter @Setter`, `@JdbcTypeCode(NAMED_ENUM)`, `@Embeddable` ids | same; plus `@JdbcTypeCode(SqlTypes.JSON)` for `content` (CDKS has no jsonb) | LLD §2 |
 | Clients | `clients/<system>/{Client, ClientImpl, ClientConfig, dto, mapper}`, `CQRSClientProperties`, `CJSCPPUID` header | same | — |
-| HTTP stack | Apache HttpClient 5 pool, static `RestClient.builder()`, one `cqrsRestClient` | Apache HttpClient 5 pool (same), retries off, two clients (5 s, 2 s) built from Boot's `RestClient.Builder` | per-dependency timeouts; keeps tracing and metrics; no retry on user calls (ADR-011) |
+| HTTP stack | Apache HttpClient 5 pool, static `RestClient.builder()`, one `cqrsRestClient` | same: pool, static builder, one `cqrsRestClient` (`cqrs.client.*` timeouts), retries off; no payload debug logging | pattern standard (CRA-497); retries off and no payload logs for NFR-001/ADR-011 |
+| Client configuration | `application-clients.yml` imported by `application.yml`; `CdkClientsConfig` + `ExternalClientsConfig` | `application-clients.yml` imported by `application.yaml`; one `ClientsConfig` | fewer classes; one client set |
+| DTOs | one record per file in `dto/` | the response subset as nested records of `HearingResponse`, plus `HearingSnapshot` | only what the check and save use (CRA-497) |
 | Client bean | `HearingClientImpl` is both `@Component` and `@Bean` | registered once | avoid duplicate beans |
 | Error body | own `ErrorResponse` JSON | contract problem models, `application/problem+json` | contract 0.0.3 |
 | Tests | `src/test` + `src/integrationTest`; mocked `RestClient`; names like `onValidation_traceIdEqualsAmbientCorrelationId` | single `src/test` with `*IT`; WireMock for clients; `{action}_{scenario}_should_{expectation}` | this repo's CLAUDE.md wins |
@@ -954,8 +965,9 @@ Order (each step builds on the previous; sub-tickets follow the requirements' ca
 3. **Story 2 — persistence:** `domain/*`, `domain/content/*`, `repo/*`, `SubmissionQueryService`,
    `SubmissionWriter`, `DayState`; `SubmissionRepositoryIT`. **Spike first:** which JSON
    `FormatMapper` Hibernate picks under Spring Boot 4 / Jackson 3 (risk 2). (FR-017, FR-037.)
-4. **Story 3 — hearing client and check:** `http/*`, `clients/common`, `clients/config`,
-   `clients/hearing/**`, `HearingCheckService`, WireMock hearing stubs. (FR-020 to FR-027.)
+4. **Story 3 — hearing client and check (CRA-497, CRA-498):** `http/*`, `clients/common`,
+   `clients/config`, `clients/hearing/**`, `application-clients.yml`, `HearingCheckService`, the
+   `hearing-magistrates.json` stub from the SIT sample. (FR-020 to FR-027.)
 5. **Story 4 — load:** `SubmissionStateAssembler`, mappers, `SubmissionService.load`,
    `SubmissionController.getSubmission`; `GetSubmissionIT`; `StubControllersIT` GET case;
    `container-smoke.sh`. (FR-001 to FR-009.)
@@ -981,7 +993,7 @@ Order (each step builds on the previous; sub-tickets follow the requirements' ca
 | `http/RestClientFactoryConfig.java`, `http/CorrelationIdInterceptor.java` | new |
 | `gradle/libs.versions.toml`, `gradle/dependencies/*.gradle` | add `httpclient5` (ADR-011) |
 | `config/TimeConfig.java`, `util/EntityTags.java` | new |
-| `src/main/resources/application.yaml` | `cqrs.client.*`, `unstructured-drafts.*`, Jackson strictness (§15) |
+| `src/main/resources/application.yaml`, `src/main/resources/application-clients.yml` | `cqrs.client.*` in the clients file, imported by `application.yaml`; `unstructured-drafts.*`, Jackson strictness (§15) |
 | `docker/wiremock/mappings/*.json`, `docker/wiremock/__files/*.json` | hearing and reference data stubs (§16) |
 | `docker-compose.yml` | `UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID`, `CP_UD_REASONS_VALIDATION_ENABLED` for `app`; comment on what WireMock now stands in for |
 | `src/test/resources/application.properties` | `UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID` for tests |
@@ -992,7 +1004,8 @@ Order (each step builds on the previous; sub-tickets follow the requirements' ca
 | `gradle/github/test.gradle` | raise the coverage thresholds if the new code allows (never lower) |
 
 Not changed: `ActionRoute.java`, `acl/unstructured-drafts-rules.drl`, `PermissionConstants.java`,
-`ApiContractTest.java` (the eight operations do not move), `V1001`, `Dockerfile`, CLAUDE.md.
+`ApiContractTest.java` (the eight operations do not move), `V1001`, `Dockerfile`. CLAUDE.md is
+updated as each story lands.
 
 ---
 

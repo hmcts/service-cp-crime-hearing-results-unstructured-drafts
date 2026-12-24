@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/hearing-query-api/query/api/rest/hearing/hearings/7f1c2a4e-0000-4000-8000-000000000001",
+    "headers": {
+      "Accept": {
+        "equalTo": "application/vnd.hearing.get.hearing+json"
+      },
+      "CJSCPPUID": {
+        "matches": ".+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "bodyFileName": "hearing-magistrates.json",
+    "headers": {
+      "Content-Type": "application/vnd.hearing.get.hearing+json"
+    }
+  }
+}
