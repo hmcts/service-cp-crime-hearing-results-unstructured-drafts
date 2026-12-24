@@ -24,6 +24,10 @@ spring:
       keepalive-time: ${CP_UD_DB_KEEPALIVE_TIME:300000}
       validation-timeout: ${CP_UD_DB_VALIDATION_TIMEOUT:5000}
       auto-commit: false
+      data-source-properties:
+        # Keep the server's error detail ("Failing row contains (...)", which can quote result text)
+        # out of exception messages and therefore out of the logs
+        logServerErrorDetail: false
 
   jpa:
     open-in-view: false
