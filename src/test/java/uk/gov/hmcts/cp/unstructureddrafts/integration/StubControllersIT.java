@@ -2,6 +2,7 @@ package uk.gov.hmcts.cp.unstructureddrafts.integration;
 
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.cp.unstructureddrafts.support.ProblemAssertions.assertProblem;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.net.URI;
@@ -10,6 +11,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +24,9 @@ import uk.gov.hmcts.cp.unstructureddrafts.support.PostgresTestConfiguration;
 /**
  * Every operation of the API contract, through the real filter chain: its route and rule admit the
  * users the LLD allows (section 4.9), and its stub controller answers 501 Not Implemented (CRA-475).
- * The users are the WireMock usersgroups stubs in {@code docker/wiremock}.
+ * Argument binding runs before a stub answers, so a request the generated interface cannot bind
+ * gets its problem instead: 428 for a save without {@code If-Match}, 400 for a malformed path
+ * (CRA-495). The users are the WireMock usersgroups stubs in {@code docker/wiremock}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(PostgresTestConfiguration.class)
@@ -65,17 +69,23 @@ class StubControllersIT {
     }
 
     private int call(final String method, final String path, final String user) throws Exception {
+        return send(method, path, user, true).statusCode();
+    }
+
+    private HttpResponse<String> send(final String method, final String path, final String user,
+                                      final boolean withIfMatch) throws Exception {
         final boolean hasBody = "PUT".equals(method) || "POST".equals(method);
-        final HttpRequest request = HttpRequest.newBuilder(
+        final HttpRequest.Builder request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/unstructured-drafts" + path))
                 .method(method, hasBody
                         ? HttpRequest.BodyPublishers.ofString(DRAFT_CONTENT)
                         : HttpRequest.BodyPublishers.noBody())
                 .header("CJSCPPUID", user)
-                .header("Content-Type", "application/json")
-                .header("If-Match", "\"0\"")
-                .build();
-        return http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+                .header("Content-Type", "application/json");
+        if (withIfMatch) {
+            request.header("If-Match", "\"0\"");
+        }
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     @ParameterizedTest
@@ -101,5 +111,27 @@ class StubControllersIT {
     void callSendStatus_by_any_identified_user_should_answer_501(final String path) throws Exception {
         assertThat(call("GET", path, OTHER_USER)).isEqualTo(501);
         assertThat(call("GET", path, CPR_USER)).isEqualTo(501);
+    }
+
+    @Test
+    void saveDraft_ifMatchMissing_should_answer428PreconditionRequiredForAdmittedUsers() throws Exception {
+        assertProblem(send("PUT", HEARING_DAY + "/submission/draft", CPR_USER, false), 428, "PRECONDITION_REQUIRED");
+        assertProblem(send("PUT", HEARING_DAY + "/submission/draft", SYSTEM_USER, false), 428,
+                "PRECONDITION_REQUIRED");
+    }
+
+    @Test
+    void saveDraft_ifMatchMissingForUnadmittedUser_should_stillAnswer403() throws Exception {
+        assertThat(send("PUT", HEARING_DAY + "/submission/draft", OTHER_USER, false).statusCode()).isEqualTo(403);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "GET, /hearings/not-a-uuid/2026-12-01/submission",
+        "GET, /hearings/7f1c2a4e-0000-4000-8000-000000000001/2026-13-01/submission",
+        "PUT, /hearings/not-a-uuid/2026-12-01/submission/draft"})
+    void callSubmissionOperation_malformedPath_should_answer400InvalidRequest(final String method, final String path)
+            throws Exception {
+        assertProblem(send(method, path, CPR_USER, true), 400, "INVALID_REQUEST");
     }
 }

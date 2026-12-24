@@ -355,8 +355,7 @@ primary proof sits; a second tier is named when the scenario needs both.
   `NAMED_ENUM`, `jsonb`, `TIME`, `uuid`, `timestamptz`, `SubmissionEmail` `@EmbeddedId` all accepted).
 - Test: `SubmissionRepositoryIT.context_entitiesAgainstV1001_should_start`
 - To be proven by: the context loading (a `SchemaManagementException` fails every IT); the test
-  itself asserts the `submission` repository bean is present and `flyway_schema_history` holds
-  `1001`.
+  itself asserts the `submission` and `submission_email` repository beans are present.
 
 **TS-202 — `content` round-trips exactly and holds no names or URNs**
 - Refs: AC-046, AC-023 · FR-037, FR-019 · ADR-006, ADR-001 · Tier: IT

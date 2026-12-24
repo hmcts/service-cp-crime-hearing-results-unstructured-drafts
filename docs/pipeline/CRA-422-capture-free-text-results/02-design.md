@@ -298,21 +298,23 @@ sequenceDiagram
 ## 4. Package and class layout
 
 Base package `uk.gov.hmcts.cp.unstructureddrafts`. Names follow CDKS (`controllers`,
-`controllers/exception`, `services`, `services/mapper`, `repo`, `domain`, `clients/<system>`,
-`clients/common`, `clients/config`, `http`, `config`, `util`). **New** unless marked *changed*.
+`services`, `services/mapper`, `repo`, `domain`, `clients/<system>`, `clients/common`,
+`clients/config`, `http`, `config`, `util`), except that the exceptions live in a top-level
+`exception` package, not CDKS's `controllers/exception`, because services throw them too (PR #15
+review). **New** unless marked *changed*.
 
 | Package / class | Responsibility | FR |
 |---|---|---|
 | `controllers/SubmissionController` *(changed)* | Overrides `getSubmission(UUID cjscppuid, UUID hearingId, LocalDate hearingDay, String correlationId)` and `saveDraft(UUID cjscppuid, String ifMatch, UUID hearingId, LocalDate hearingDay, DraftContent body, String correlationId)` (signatures as generated in 0.0.3). Thin: delegates to `SubmissionService`, returns `ResponseEntity.ok().eTag(EntityTags.format(v)).body(state)`. `discardDraftChanges` stays not overridden (501) | FR-001, FR-010 |
 | `controllers/GlobalExceptionHandler` | `@RestControllerAdvice`; one `@ExceptionHandler` per exception type (§12); builds contract `CodedProblem`, `Problem`, `ConflictProblem`, `RulesProblem` with `Content-Type: application/problem+json`; catch-all → 500 | FR-011, FR-038, FR-034 |
-| `controllers/exception/InvalidDraftException` | Structure rule broken (400) | FR-029 |
-| `controllers/exception/PreconditionRequiredException` | Blank `If-Match` (428) | FR-011 |
-| `controllers/exception/DraftChangedException` | 409; carries `updatedBy`, `updatedAt` when known | FR-012, FR-014 |
-| `controllers/exception/RulesFailedException` | 422; carries `List<RuleError>` | FR-030 to FR-034 |
-| `controllers/exception/DependencyAccessDeniedException` | Hearing refused the user (403) | FR-027 |
-| `controllers/exception/DependencyFailedException` | 502; carries `Dependency` | FR-027, FR-033 |
-| `controllers/exception/DependencyUnavailableException` | 503; `Dependency.HEARING` → `HEARING_UNAVAILABLE`, `REFERENCE_DATA` → `DEPENDENCY_UNAVAILABLE` | FR-027, FR-033 |
-| `controllers/exception/Dependency` | Enum `HEARING`, `REFERENCE_DATA` | — |
+| `exception/InvalidDraftException` | Structure rule broken (400) | FR-029 |
+| `exception/PreconditionRequiredException` | Blank `If-Match` (428) | FR-011 |
+| `exception/DraftChangedException` | 409; carries `updatedBy`, `updatedAt` when known | FR-012, FR-014 |
+| `exception/RulesFailedException` | 422; carries `List<RuleError>` | FR-030 to FR-034 |
+| `exception/DependencyAccessDeniedException` | Hearing refused the user (403) | FR-027 |
+| `exception/DependencyFailedException` | 502; carries `Dependency` | FR-027, FR-033 |
+| `exception/DependencyUnavailableException` | 503; `Dependency.HEARING` → `HEARING_UNAVAILABLE`, `REFERENCE_DATA` → `DEPENDENCY_UNAVAILABLE` | FR-027, FR-033 |
+| `exception/Dependency` | Enum `HEARING`, `REFERENCE_DATA` | — |
 | `services/SubmissionService` | Orchestrates load and save in the order of §8; no `@Transactional` | FR-001 to FR-036 |
 | `services/SubmissionQueryService` | `@Transactional(readOnly = true)` `currentState(hearingId, day)` → `DayState` (draft row, latest SUBMITTED row, its `submission_email` row, `basedOnVersion`) | FR-002 to FR-005 |
 | `services/SubmissionWriter` | `@Transactional` `save(…, expectedRowVersion)`: for a first save, `EntityManager.persist` of a new draft with `rowVersion` 1, then flush; otherwise load the managed draft (status `DRAFT`), compare `rowVersion` with `If-Match`, apply values, flush (`@Version` check). Returns the new `row_version` or throws `DraftChangedException` | FR-013 to FR-017 |
@@ -947,7 +949,7 @@ Order (each step builds on the previous; sub-tickets follow the requirements' ca
 
 1. **Prerequisites (outside this repo):** Flux keys (§15); agreement on the ADRs.
 2. **Story 1 — problem details and error mapping:** `GlobalExceptionHandler`,
-   `controllers/exception/*`, `EntityTags`. Unit tests. (FR-011,
+   `exception/*`, `EntityTags`. Unit tests. (FR-011,
    FR-028, FR-034, FR-038, FR-039.)
 3. **Story 2 — persistence:** `domain/*`, `domain/content/*`, `repo/*`, `SubmissionQueryService`,
    `SubmissionWriter`, `DayState`; `SubmissionRepositoryIT`. **Spike first:** which JSON
@@ -970,7 +972,7 @@ Order (each step builds on the previous; sub-tickets follow the requirements' ca
 | File | Change |
 |---|---|
 | `controllers/SubmissionController.java` | override `getSubmission`, `saveDraft` |
-| `controllers/GlobalExceptionHandler.java`, `controllers/exception/*.java` | new |
+| `controllers/GlobalExceptionHandler.java`, `exception/*.java` | new |
 | `services/*.java`, `services/mapper/*.java` | new (§4) |
 | `domain/*.java`, `domain/content/*.java` | new |
 | `repo/SubmissionRepository.java`, `repo/SubmissionEmailRepository.java` | new |

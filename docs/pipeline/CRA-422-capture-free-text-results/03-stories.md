@@ -167,7 +167,7 @@ ADR-008 (If-Match parsing, 428), ADR-012 (unknown properties are not an error: n
 2 (pipeline), 4 (exception and `util` classes), 8.3, 12.
 
 ### Files touched
-`controllers/GlobalExceptionHandler.java`, `controllers/exception/{InvalidDraftException,
+`controllers/GlobalExceptionHandler.java`, `exception/{InvalidDraftException,
 PreconditionRequiredException, DraftChangedException, RulesFailedException, DependencyAccessDeniedException,
 DependencyFailedException, DependencyUnavailableException, Dependency}.java`, `util/EntityTags.java`,
 `src/test/java/**` (`GlobalExceptionHandlerTest`, `EntityTagsTest`, `StubControllersIT` PUT case without
