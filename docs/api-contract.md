@@ -85,7 +85,8 @@ Headers in the contract: `CJSCPPUID` (required; the user, set by the IDAM gatewa
   no operation produces a vendor media type.
 - `StubControllersIT` calls every operation through the real filter chain with the WireMock
   usersgroups users in `docker/wiremock`: the CPR permission holder (`1111…`) and a System Users
-  member (`2222…`) get 501, any other user gets 403 on the CPR operations and 501 on send-status.
+  member (`2222…`) get 501 (200 for `getSubmission`, implemented in CRA-499), any other user gets 403 on the CPR
+  operations and 501 on send-status.
   `ActionHeaderFilterTest` checks each contract path gets its LLD action.
 - `AuditConfigurationIT` starts the application with audit enabled against the real document (the
   audit filter loads its 6 paths); the application would not start without it.

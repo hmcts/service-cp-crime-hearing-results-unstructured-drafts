@@ -7,7 +7,8 @@ import java.util.UUID;
 
 /**
  * What this service uses of a hearing, as {@code HearingDtoMapper} builds it from the
- * {@code hearing.get.hearing} answer. IDs only: no names, URNs or wording.
+ * {@code hearing.get.hearing} answer: IDs, plus the case URNs and defendant names the load response
+ * shows (design 6.3). {@link #toString()} prints IDs only (NFR-001).
  *
  * @param hearingId the hearing
  * @param magistrates whether {@code jurisdictionType} is {@code MAGISTRATES}
@@ -15,9 +16,18 @@ import java.util.UUID;
  *        centre and room
  * @param cases case ID to that case's defendants, by the case's defendant ID
  * @param applications application ID to what the hearing holds for it
+ * @param caseUrns case ID to its URN (or SPI reference); a case without one is absent
  */
 public record HearingSnapshot(UUID hearingId, boolean magistrates, Map<LocalDate, DayLocation> sittingDays,
-                              Map<UUID, Map<UUID, DefendantView>> cases, Map<UUID, ApplicationView> applications) {
+                              Map<UUID, Map<UUID, DefendantView>> cases, Map<UUID, ApplicationView> applications,
+                              Map<UUID, String> caseUrns) {
+
+    @Override
+    public String toString() {
+        return "HearingSnapshot[hearingId=" + hearingId + ", magistrates=" + magistrates
+                + ", sittingDays=" + sittingDays.keySet() + ", cases=" + cases.keySet()
+                + ", applications=" + applications.keySet() + "]";
+    }
 
     /**
      * Where a day sits: the day's own court centre and room, each falling back to the hearing's;
@@ -33,9 +43,15 @@ public record HearingSnapshot(UUID hearingId, boolean magistrates, Map<LocalDate
      * A defendant on a case.
      *
      * @param masterDefendantId the person across cases
+     * @param displayName "First LAST" for a person, the organisation's name, or {@code null}
      * @param offenceIds the defendant's offences on that case
      */
-    public record DefendantView(UUID masterDefendantId, Set<UUID> offenceIds) {
+    public record DefendantView(UUID masterDefendantId, String displayName, Set<UUID> offenceIds) {
+
+        @Override
+        public String toString() {
+            return "DefendantView[masterDefendantId=" + masterDefendantId + ", offenceIds=" + offenceIds + "]";
+        }
     }
 
     /**

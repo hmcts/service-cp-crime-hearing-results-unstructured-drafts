@@ -509,17 +509,19 @@ hearing), ADR-007 (`magistrates` for `NOT_STARTED` `canEdit`), ADR-012 (no filli
 
 ### Files touched
 `controllers/SubmissionController.java` (override `getSubmission`), `services/SubmissionService.java` (`load`),
-`services/SubmissionStateAssembler.java`, `services/mapper/{DraftMapper,VersionSummaryMapper}.java`,
+`services/mapper/SubmissionStateMapper.java` (one MapStruct mapper, as CDKS, in place of the planned assembler and two
+mappers), `http/RestClientFactoryConfig.java` and `clients/hearing/HearingClientConfig.java` (PR #16 review: a pool per
+client, clients closed on shutdown, hearing settings validated),
 `clients/hearing/dto/{HearingResponse,HearingSnapshot}.java` and `clients/hearing/mapper/HearingDtoMapper.java` (add
 case URNs and defendant display names, design 6.2 and 6.3, with `toString()` overrides),
-`src/test/java/**` (`SubmissionStateAssemblerTest`, `DraftMapperTest`, `SubmissionServiceTest`, `GetSubmissionIT`,
+`src/test/java/**` (`SubmissionStateMapperTest`, `SubmissionServiceTest`, `ClientsConfigTest`, `GetSubmissionIT`,
 `StubControllersIT` changed: `GET /submission` 200 for the CPR and System Users members, 403 cases unchanged,
 other operations 501), `scripts/container-smoke.sh` (admitted `getSubmission` expects 200, CLAUDE.md checklist
 step 4), `docker-compose.yml` and `docker/wiremock/**` only if the smoke hearing needs a stub change, and
 `docs/api-contract.md` (note `getSubmission` implemented; the full update is in Story 7).
 
 ### Test notes
-Expect under **Story 4**: `SubmissionStateAssemblerTest` as a table over design 10 (each state, `daySits` on and
+Expect under **Story 4**: `SubmissionStateMapperTest` as a table over design 10 (each state, `daySits` on and
 off, tree empty, `SENDING`); `GetSubmissionIT` with Testcontainers Postgres and WireMock (NOT_STARTED, another day
 and hearing, DRAFT, seeded `SUBMITTED` and `latestVersion` for AC-004 to AC-006, filtered load with no write,
 day not sitting, `{}` and 404 to 502, 403, timeout, 500, unparseable, key absence in the JSON, one request to the

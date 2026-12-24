@@ -55,7 +55,10 @@ tasks.named('jacocoTestCoverageVerification') {
     files(sourceSets.main.output.collect {
       fileTree(dir: it, exclude: [
         'uk/gov/hmcts/cp/unstructureddrafts/Application.class',
-        'uk/gov/hmcts/cp/unstructureddrafts/config/**'
+        'uk/gov/hmcts/cp/unstructureddrafts/config/**',
+        // MapStruct-generated code: its null guards are not this service's logic; the mappers'
+        // own default methods are measured
+        'uk/gov/hmcts/cp/unstructureddrafts/**/*MapperImpl.class'
       ])
     })
   )

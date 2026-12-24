@@ -5,13 +5,14 @@ Magistrates"). Legal advisers type free-text results per offence and application
 sitting day, save them as a draft, and send them to the courthouse admin inbox as numbered
 versions. The only caller is the hearing UI, through the IDAM gateway.
 
-**Current state: building blocks for the first two operations (CRA-422).** Build, security, audit,
-observability, CI/CD, the Postgres data model (Flyway `V1001`: `submission` and `submission_email`,
-LLD section 2) and the API contract 0.0.3 are in place. All eight operations are routed, authorised
-and still served by stub controllers that answer 501 (CRA-475). Underneath them: RFC 9457 problem
-details and error mapping (CRA-495), the JPA entities, repositories and the read/write services
-(CRA-496), the hearing client (CRA-497) and the hearing check (CRA-498). `getSubmission` and
-`saveDraft` are wired to them next (CRA-499 onwards).
+**Current state: `getSubmission` implemented (CRA-499); `saveDraft` next (CRA-422).** Build,
+security, audit, observability, CI/CD, the Postgres data model (Flyway `V1001`: `submission` and
+`submission_email`, LLD section 2) and the API contract 0.0.3 are in place. All eight operations
+are routed and authorised (CRA-475); `getSubmission` loads the day (reads the hearing as the user,
+then the day, leaves out what the hearing no longer holds, writes nothing), the other seven still
+answer 501. Underneath: RFC 9457 problem details and error mapping (CRA-495), the JPA entities,
+repositories and read/write services (CRA-496), the hearing client (CRA-497) and the hearing check
+(CRA-498).
 
 ## Programme
 Crime Common Platform (CPP) — Modern by Default (MbD). Code owners: `@hmcts/cp-court-hearing`.
@@ -39,8 +40,9 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
 - Audit: `cp-audit-filter-springboot` (Artemis), off unless `CP_UD_AUDIT_ENABLED=true`; it reads the
   contract's `openapi/openapi-spec.yml` from the classpath. Enabling it in an environment also needs
   the `CP_UD_ARTEMIS_*` broker settings
-- Outbound calls (as CDKS): Apache HttpClient 5 pool with automatic retries off,
-  `http/RestClientFactoryConfig`, one `cqrsRestClient` (static `RestClient.builder()`), client
+- Outbound calls (as CDKS): Apache HttpClient 5 with automatic retries off and a pool per client
+  (the connect timeout is a pool setting), `http/RestClientFactoryConfig` (the factory bean closes
+  its clients on shutdown), one `cqrsRestClient` (static `RestClient.builder()`), client
   settings `cqrs.client.*` in `src/main/resources/application-clients.yml` (imported by
   `application.yaml`); the caller's `CPPCLIENTCORRELATIONID` is copied when safe
 - Planned per the LLD, not added yet: `cp-task-manager` (background tasks and outbox) and the Azure
@@ -65,10 +67,10 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
 | `.github/pmd-ruleset.xml`, `.github/pmd-test-ruleset.xml` | PMD rules for main and test |
 | `.github/rulesets/*.json` | Record of the live `main` rulesets (GitHub does not read them): `main-review` (1 approval, bypassable when merging a PR) and `main-branch-protection` (required checks, up to date, no bypass). After editing one, apply it with `gh api -X PUT repos/<repo>/rulesets/<id> --input <file>` |
 | `src/main/resources/acl/` | Authorisation rules |
-| `controllers/` | `SubmissionController`, `VersionsController`, `SendStatusController`: implement the generated interfaces (stubs, 501); `GlobalExceptionHandler` answers every error as a contract problem (`application/problem+json`) |
+| `controllers/` | `SubmissionController`, `VersionsController`, `SendStatusController`: implement the generated interfaces (`getSubmission` implemented; the rest 501); `GlobalExceptionHandler` answers every error as a contract problem (`application/problem+json`) |
 | `exception/` | The exceptions services and utilities throw; `GlobalExceptionHandler` maps them to status and code |
 | `domain/`, `domain/content/`, `repo/` | JPA entities `Submission` (`@Version` on `row_version`, jsonb `content` as the records in `domain/content`) and `SubmissionEmail`, and their repositories |
-| `services/` | `SubmissionQueryService` (read-only transaction), `SubmissionWriter` (one write transaction, 409 on conflict), `DayState`, `HearingCheckService` (`hearing(…)` reads the hearing as the user, called before the database; `check(…)` removes what the hearing does not hold, logs IDs only) |
+| `services/` | `SubmissionService` (orchestrates each operation, no transaction; `load`), `mapper/SubmissionStateMapper` (MapStruct, as CDKS: the response and its rules, URNs and names from the hearing), `SubmissionQueryService` (read-only transaction), `SubmissionWriter` (one write transaction, 409 on conflict), `DayState`, `HearingCheckService` (`hearing(…)` reads the hearing as the user, called before the database; `check(…)` removes what the hearing does not hold, logs IDs only) |
 | `clients/`, `http/` | CP context API clients as CDKS: `clients/common/CQRSClientProperties`, `clients/config/ClientsConfig` (beans registered once), `clients/hearing/` (`HearingClient`, DTO subset `HearingResponse`, `HearingSnapshot`, `HearingDtoMapper`); the HTTP stack and correlation interceptor |
 | `controllers/accesscontrol/PermissionConstants` | The usersgroups permission and group names the rules check |
 | `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
@@ -135,8 +137,8 @@ The route, rule and 501 stub of every contract operation already exist (CRA-475)
 3. A new or moved operation (contract change) needs its `ActionRoute`, Drools rule (permission from
    `PermissionConstants`, confirmed against usersgroups static data) and `ApiContractTest` entry
    together.
-4. When `getSubmission` is implemented, change the 501 check in `scripts/container-smoke.sh` to
-   its real status.
+4. `scripts/container-smoke.sh` checks `getSubmission` answers 200 for the CPR user; keep it on a
+   read that needs no seeded data.
 
 ## Security Rules
 - Never commit internal hostnames, keys, connection strings, tokens, credentials, people's names
