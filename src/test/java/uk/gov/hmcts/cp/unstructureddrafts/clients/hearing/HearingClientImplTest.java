@@ -20,8 +20,6 @@ import com.github.tomakehurst.wiremock.http.Fault;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
-import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -57,7 +55,7 @@ class HearingClientImplTest {
 
     private static final WireMockServer WIREMOCK = new WireMockServer(options().dynamicPort());
 
-    private PoolingHttpClientConnectionManager connectionManager;
+    private RestClientFactory factory;
     private HearingClient client;
 
     @BeforeAll
@@ -73,8 +71,8 @@ class HearingClientImplTest {
     @BeforeEach
     void createClient() {
         WIREMOCK.resetAll();
-        connectionManager = PoolingHttpClientConnectionManagerBuilder.create().build();
-        final RestClient restClient = new RestClientFactory(connectionManager)
+        factory = new RestClientFactory();
+        final RestClient restClient = factory
                 .build(WIREMOCK.baseUrl(), null, Duration.ofMillis(500), Duration.ofMillis(500));
         client = new HearingClientImpl(restClient,
                 new CQRSClientProperties(WIREMOCK.baseUrl(), 500, 500, null),
@@ -84,7 +82,7 @@ class HearingClientImplTest {
     @AfterEach
     void closePool() {
         RequestContextHolder.resetRequestAttributes();
-        connectionManager.close();
+        factory.close();
     }
 
     @Test
@@ -214,7 +212,7 @@ class HearingClientImplTest {
 
     @Test
     void read_nothingListening_should_throwUnavailable() {
-        final RestClient refused = new RestClientFactory(connectionManager)
+        final RestClient refused = factory
                 .build("http://localhost:1", null, Duration.ofMillis(500), Duration.ofMillis(500));
         final HearingClient refusedClient = new HearingClientImpl(refused,
                 new CQRSClientProperties("http://localhost:1", 500, 500, null),

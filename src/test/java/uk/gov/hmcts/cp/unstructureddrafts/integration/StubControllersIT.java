@@ -23,7 +23,8 @@ import uk.gov.hmcts.cp.unstructureddrafts.support.PostgresTestConfiguration;
 
 /**
  * Every operation of the API contract, through the real filter chain: its route and rule admit the
- * users the LLD allows (section 4.9), and its stub controller answers 501 Not Implemented (CRA-475).
+ * users the LLD allows (section 4.9), and its stub controller answers 501 Not Implemented (CRA-475),
+ * except {@code getSubmission}, implemented in CRA-499 (its behaviour is in {@code GetSubmissionIT}).
  * Argument binding runs before a stub answers, so a request the generated interface cannot bind
  * gets its problem instead: 428 for a save without {@code If-Match}, 400 for a malformed path
  * (CRA-495). The users are the WireMock usersgroups stubs in {@code docker/wiremock}.
@@ -66,6 +67,7 @@ class StubControllersIT {
     @DynamicPropertySource
     static void usersgroups(final DynamicPropertyRegistry registry) {
         registry.add("authz.http.identity-url-template", () -> WIREMOCK.baseUrl() + PERMISSIONS);
+        registry.add("cqrs.client.base-url", WIREMOCK::baseUrl);
     }
 
     private int call(final String method, final String path, final String user) throws Exception {
@@ -90,7 +92,6 @@ class StubControllersIT {
 
     @ParameterizedTest
     @CsvSource({
-        "GET,    /submission",
         "PUT,    /submission/draft",
         "DELETE, /submission/draft",
         "POST,   /submission/versions",
@@ -102,6 +103,13 @@ class StubControllersIT {
         assertThat(call(method, HEARING_DAY + path, CPR_USER)).isEqualTo(501);
         assertThat(call(method, HEARING_DAY + path, SYSTEM_USER)).isEqualTo(501);
         assertThat(call(method, HEARING_DAY + path, OTHER_USER)).isEqualTo(403);
+    }
+
+    @Test
+    void loadSubmission_by_each_user_should_answer_200_when_admitted_and_403_otherwise() throws Exception {
+        assertThat(call("GET", HEARING_DAY + "/submission", CPR_USER)).isEqualTo(200);
+        assertThat(call("GET", HEARING_DAY + "/submission", SYSTEM_USER)).isEqualTo(200);
+        assertThat(call("GET", HEARING_DAY + "/submission", OTHER_USER)).isEqualTo(403);
     }
 
     @ParameterizedTest

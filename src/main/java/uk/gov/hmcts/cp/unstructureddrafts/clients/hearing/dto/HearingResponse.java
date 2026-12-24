@@ -51,9 +51,25 @@ public record HearingResponse(Hearing hearing) {
      * A case.
      *
      * @param id the case
+     * @param prosecutionCaseIdentifier its URN or SPI reference
      * @param defendants its defendants
      */
-    public record ProsecutionCase(UUID id, List<Defendant> defendants) {
+    public record ProsecutionCase(UUID id, ProsecutionCaseIdentifier prosecutionCaseIdentifier,
+                                  List<Defendant> defendants) {
+    }
+
+    /**
+     * A case's reference: the URN, or for SPI cases the prosecution authority reference.
+     *
+     * @param caseURN the URN
+     * @param prosecutionAuthorityReference the SPI reference
+     */
+    public record ProsecutionCaseIdentifier(String caseURN, String prosecutionAuthorityReference) {
+
+        @Override
+        public String toString() {
+            return "ProsecutionCaseIdentifier[redacted]";
+        }
     }
 
     /**
@@ -61,9 +77,55 @@ public record HearingResponse(Hearing hearing) {
      *
      * @param id the case's defendant ID
      * @param masterDefendantId the person across cases
+     * @param personDefendant the person's details, for a person
+     * @param legalEntityDefendant the organisation, for an organisation
      * @param offences the defendant's offences
      */
-    public record Defendant(UUID id, UUID masterDefendantId, List<Offence> offences) {
+    public record Defendant(UUID id, UUID masterDefendantId, PersonDefendant personDefendant,
+                            LegalEntityDefendant legalEntityDefendant, List<Offence> offences) {
+    }
+
+    /**
+     * A defendant who is a person.
+     *
+     * @param personDetails the name
+     */
+    public record PersonDefendant(PersonDetails personDetails) {
+    }
+
+    /**
+     * A person's name.
+     *
+     * @param firstName the first name
+     * @param lastName the last name
+     */
+    public record PersonDetails(String firstName, String lastName) {
+
+        @Override
+        public String toString() {
+            return "PersonDetails[redacted]";
+        }
+    }
+
+    /**
+     * A defendant that is an organisation.
+     *
+     * @param organisation the organisation
+     */
+    public record LegalEntityDefendant(Organisation organisation) {
+    }
+
+    /**
+     * An organisation's name.
+     *
+     * @param name the name
+     */
+    public record Organisation(String name) {
+
+        @Override
+        public String toString() {
+            return "Organisation[redacted]";
+        }
     }
 
     /**
