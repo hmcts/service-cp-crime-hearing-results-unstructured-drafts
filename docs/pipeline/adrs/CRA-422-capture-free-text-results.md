@@ -21,7 +21,7 @@
 | ADR-008 | If-Match parsing and the order of checks | OQ-016, OQ-017 |
 | ADR-009 | Counting 10,000 characters | OQ-015 |
 | ADR-010 | Optimistic locking with JPA `@Version`; one synchronous flow per save | design |
-| ADR-011 | Outbound HTTP: Apache HttpClient 5, as CDKS | design |
+| ADR-011 | Outbound HTTP: Apache HttpClient 5, as CDKS (amended 2026-12-24: one client, static builder) | design |
 | ADR-012 | What the client sends: check it, drop extras, never fill in | design, OQ-026 |
 | ADR-013 | Scope deferrals: discard, emergency switch, copy on first save after submit | OQ-006, OQ-018, OQ-019 |
 
@@ -401,7 +401,7 @@ manager is not used: it is for work after the response (submit's email, as in CD
 
 ## ADR-011: Outbound HTTP — Apache HttpClient 5, as CDKS
 
-- **Status:** Accepted — follow CDKS (Apache HttpClient 5), agreed by the requester on 2026-12-23 (team review in the docs PR) · **Date:** 2026-12-23 · **Resolves:** design (FR-020, NFR-003)
+- **Status:** Accepted — follow CDKS (Apache HttpClient 5), agreed by the requester on 2026-12-23 (team review in the docs PR); **amended 2026-12-24** (one client and the static builder, exactly as CDKS) · **Date:** 2026-12-23 · **Resolves:** design (FR-020, NFR-003)
 - **Artefacts:** `02-design.md` §4, §6, §7, §17, §19
 
 ### Context
@@ -435,6 +435,23 @@ and `http.client.requests` metrics. Apache HttpClient 5 is not on this service's
 ### Consequences
 - One new dependency, the same one CDKS uses; the team knows the stack.
 - No hidden retries, so a slow hearing costs one 5-second wait, not two.
+
+### Amendment (2026-12-24, CRA-497 implementation)
+The requester asked for the client stack to be exactly CDKS's, so two points of the decision above
+are replaced:
+- **One `cqrsRestClient`, as CDKS**, not two: its timeouts are `cqrs.client.connect-timeout-ms` and
+  `read-timeout-ms` (`CP_UD_CQRS_CONNECTION_TIMEOUT_MS` 2 s, `CP_UD_CQRS_READ_TIMEOUT_MS` 5 s),
+  shared by hearing and, from Story 6, reference data. The client settings live in
+  `application-clients.yml`, as CDKS's do.
+- **The static `RestClient.builder()`, as CDKS**, not Boot's `RestClient.Builder`. Spring Boot 4
+  provides that builder only with `spring-boot-starter-restclient`, which CDKS does not use.
+  Consequence: outbound calls carry no `http.client.requests` metric and no automatic trace
+  propagation. To restore both later, add the starter and build `RestClientFactory` clients from
+  the injected builder (cloned).
+
+Unchanged: Apache HttpClient 5 with a pooled connection manager, automatic retries off, the client
+beans registered once, CDKS's names. CDKS's payload debug-logging interceptor is not copied
+(NFR-001).
 
 ---
 
