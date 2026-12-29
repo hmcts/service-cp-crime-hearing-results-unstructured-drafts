@@ -1,5 +1,7 @@
 package uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.mapper;
 
+import static uk.gov.hmcts.cp.unstructureddrafts.util.Lists.orEmpty;
+
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -63,7 +65,7 @@ public class HearingDtoMapper {
         final UUID centreId = centre == null ? null : centre.id();
         final UUID roomId = centre == null ? null : centre.roomId();
         final Map<LocalDate, DayLocation> days = new LinkedHashMap<>();
-        for (final HearingDay day : listOf(hearing.hearingDays())) {
+        for (final HearingDay day : orEmpty(hearing.hearingDays())) {
             if (day.sittingDay() != null && !Boolean.TRUE.equals(day.isCancelled())) {
                 days.putIfAbsent(day.sittingDay().atZone(BUSINESS_ZONE).toLocalDate(), new DayLocation(
                         day.courtCentreId() == null ? centreId : day.courtCentreId(),
@@ -75,10 +77,10 @@ public class HearingDtoMapper {
 
     private Map<UUID, Map<UUID, DefendantView>> cases(final List<ProsecutionCase> prosecutionCases) {
         final Map<UUID, Map<UUID, DefendantView>> cases = new LinkedHashMap<>();
-        for (final ProsecutionCase prosecutionCase : listOf(prosecutionCases)) {
+        for (final ProsecutionCase prosecutionCase : orEmpty(prosecutionCases)) {
             if (prosecutionCase.id() != null) {
                 final Map<UUID, DefendantView> defendants = new LinkedHashMap<>();
-                for (final Defendant defendant : listOf(prosecutionCase.defendants())) {
+                for (final Defendant defendant : orEmpty(prosecutionCase.defendants())) {
                     if (defendant.id() != null) {
                         defendants.put(defendant.id(),
                                 new DefendantView(defendant.masterDefendantId(), displayName(defendant),
@@ -97,16 +99,16 @@ public class HearingDtoMapper {
      */
     private Map<UUID, ApplicationView> applications(final List<CourtApplication> courtApplications) {
         final Map<UUID, ApplicationView> applications = new LinkedHashMap<>();
-        for (final CourtApplication application : listOf(courtApplications)) {
+        for (final CourtApplication application : orEmpty(courtApplications)) {
             if (application.id() != null) {
                 final Set<UUID> linkedCaseIds = new LinkedHashSet<>();
                 final Set<UUID> clonedOffenceIds = new LinkedHashSet<>();
-                for (final CourtApplicationCase linked : listOf(application.courtApplicationCases())) {
+                for (final CourtApplicationCase linked : orEmpty(application.courtApplicationCases())) {
                     addIfPresent(linkedCaseIds, linked.prosecutionCaseId());
                     clonedOffenceIds.addAll(offenceIds(linked.offences()));
                 }
                 if (application.courtOrder() != null) {
-                    for (final CourtOrderOffence orderOffence : listOf(application.courtOrder().courtOrderOffences())) {
+                    for (final CourtOrderOffence orderOffence : orEmpty(application.courtOrder().courtOrderOffences())) {
                         addIfPresent(linkedCaseIds, orderOffence.prosecutionCaseId());
                         if (orderOffence.offence() != null) {
                             addIfPresent(clonedOffenceIds, orderOffence.offence().id());
@@ -123,7 +125,7 @@ public class HearingDtoMapper {
     /** A case's URN: {@code caseURN}, else the SPI {@code prosecutionAuthorityReference}. */
     private static Map<UUID, String> caseUrns(final List<ProsecutionCase> prosecutionCases) {
         final Map<UUID, String> urns = new LinkedHashMap<>();
-        for (final ProsecutionCase prosecutionCase : listOf(prosecutionCases)) {
+        for (final ProsecutionCase prosecutionCase : orEmpty(prosecutionCases)) {
             final ProsecutionCaseIdentifier identifier = prosecutionCase.prosecutionCaseIdentifier();
             if (prosecutionCase.id() != null && identifier != null) {
                 final String urn = identifier.caseURN() == null
@@ -169,7 +171,7 @@ public class HearingDtoMapper {
 
     private static Set<UUID> offenceIds(final List<Offence> offences) {
         final Set<UUID> ids = new LinkedHashSet<>();
-        for (final Offence offence : listOf(offences)) {
+        for (final Offence offence : orEmpty(offences)) {
             addIfPresent(ids, offence.id());
         }
         return ids;
@@ -179,9 +181,5 @@ public class HearingDtoMapper {
         if (id != null) {
             ids.add(id);
         }
-    }
-
-    private static <T> List<T> listOf(final List<T> list) {
-        return list == null ? List.of() : list;
     }
 }

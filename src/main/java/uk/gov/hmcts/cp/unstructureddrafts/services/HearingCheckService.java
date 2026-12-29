@@ -1,5 +1,7 @@
 package uk.gov.hmcts.cp.unstructureddrafts.services;
 
+import static uk.gov.hmcts.cp.unstructureddrafts.util.Lists.orEmpty;
+
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -137,7 +139,7 @@ public class HearingCheckService {
             final List<ContentCase> cases = new ArrayList<>();
             final Set<UUID> keptCaseIds = new HashSet<>();
             final Set<UUID> selectedMasterDefendantIds = new HashSet<>();
-            for (final ContentCase contentCase : listOf(content.cases())) {
+            for (final ContentCase contentCase : orEmpty(content.cases())) {
                 checkCase(contentCase).ifPresent(kept -> {
                     cases.add(kept);
                     keptCaseIds.add(kept.caseId());
@@ -151,7 +153,7 @@ public class HearingCheckService {
             }
 
             final List<ContentApplication> applications = new ArrayList<>();
-            for (final ContentApplication application : listOf(content.applications())) {
+            for (final ContentApplication application : orEmpty(content.applications())) {
                 checkApplication(application, keptCaseIds, selectedMasterDefendantIds).ifPresent(applications::add);
             }
 
@@ -170,7 +172,7 @@ public class HearingCheckService {
                 removed(Kind.CASE, contentCase.caseId(), "not_in_hearing");
             } else {
                 final List<ContentDefendant> defendants = new ArrayList<>();
-                for (final ContentDefendant defendant : listOf(contentCase.defendants())) {
+                for (final ContentDefendant defendant : orEmpty(contentCase.defendants())) {
                     final DefendantView inHearing = defendantsInHearing.get(defendant.defendantId());
                     if (inHearing == null) {
                         removed(Kind.DEFENDANT, defendant.defendantId(), "not_on_case_in_hearing");
@@ -212,7 +214,7 @@ public class HearingCheckService {
                                                               final Set<UUID> keptCaseIds,
                                                               final Set<UUID> selectedMasterDefendantIds) {
             final ApplicationView inHearing = hearing.applications().get(application.applicationId());
-            final List<UUID> linkedCaseIds = listOf(application.linkedCaseIds());
+            final List<UUID> linkedCaseIds = orEmpty(application.linkedCaseIds());
             String reason = null;
             if (inHearing == null) {
                 reason = "not_in_hearing";
@@ -241,7 +243,7 @@ public class HearingCheckService {
         private List<ContentOffence> keepOffences(final List<ContentOffence> offences, final Set<UUID> inHearing,
                                                   final Kind kind) {
             final List<ContentOffence> kept = new ArrayList<>();
-            for (final ContentOffence offence : listOf(offences)) {
+            for (final ContentOffence offence : orEmpty(offences)) {
                 if (inHearing.contains(offence.offenceId())) {
                     kept.add(offence);
                 } else {
@@ -257,9 +259,5 @@ public class HearingCheckService {
             log.info("Hearing check removed kind={} itemId={} reason={} hearingId={} hearingDay={} operation={}",
                     kind, itemId, reason, hearingId, hearingDay, operation);
         }
-    }
-
-    private static <T> List<T> listOf(final List<T> list) {
-        return list == null ? List.of() : list;
     }
 }

@@ -92,7 +92,6 @@ class StubControllersIT {
 
     @ParameterizedTest
     @CsvSource({
-        "PUT,    /submission/draft",
         "DELETE, /submission/draft",
         "POST,   /submission/versions",
         "GET,    /submission/versions",
@@ -110,6 +109,13 @@ class StubControllersIT {
         assertThat(call("GET", HEARING_DAY + "/submission", CPR_USER)).isEqualTo(200);
         assertThat(call("GET", HEARING_DAY + "/submission", SYSTEM_USER)).isEqualTo(200);
         assertThat(call("GET", HEARING_DAY + "/submission", OTHER_USER)).isEqualTo(403);
+    }
+
+    @Test
+    void saveDraft_emptyTree_by_each_user_should_answer_400_when_admitted_and_403_otherwise() throws Exception {
+        assertProblem(send("PUT", HEARING_DAY + "/submission/draft", CPR_USER, true), 400, "INVALID_REQUEST");
+        assertProblem(send("PUT", HEARING_DAY + "/submission/draft", SYSTEM_USER, true), 400, "INVALID_REQUEST");
+        assertThat(call("PUT", HEARING_DAY + "/submission/draft", OTHER_USER)).isEqualTo(403);
     }
 
     @ParameterizedTest

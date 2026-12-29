@@ -391,6 +391,15 @@ manager is not used: it is for work after the response (submit's email, as in CD
   `DataIntegrityViolationException` → 409 `DRAFT_CHANGED` (unchanged from the original design).
 - **First save after a submit (dormant):** a new row with `rowVersion` = the previous row's + 1,
   persisted the same way, so the ETag never goes back.
+- **Save racing a save and submit (insert paths):** if someone else saves and submits between the
+  caller's read and its insert, no `DRAFT` row is left for the one-draft index to refuse. So the
+  insert transaction, after its flush, reads the day's latest `SUBMITTED` row again and rolls back
+  with 409 `DRAFT_CHANGED` unless it is still the one the save was based on (none for a first save).
+  The flush comes first so the new row already holds the one-draft slot: another draft insert waits
+  on it, and a submit in progress makes the insert wait until it commits, so the re-check (a new
+  snapshot per statement under READ COMMITTED) sees it. No lock and no change to submit are needed,
+  as long as submit only ever turns a `DRAFT` row into `SUBMITTED`. The update path is already safe:
+  submit removes the draft or bumps its version.
 
 ### Consequences
 - Less code than a bulk update (no JPQL update, no manual JSON binding); the entity is the single
