@@ -340,7 +340,7 @@ review). **New** unless marked *changed*.
 | `clients/referencedata/ReferenceDataClient`, `ReferenceDataClientImpl`, `ReferenceDataClientConfig` | `List<ReasonForUse> getReasonsForUse(LocalDate date)` as the system user | FR-032 |
 | `clients/referencedata/dto/*` | `ReasonsForUseResponse`, `ReasonForUseEntry` (proposed §5.1 shape) | FR-032 |
 | `clients/config/ClientsConfig` | CDKS's `CdkClientsConfig` and `ExternalClientsConfig` in one class: `@EnableConfigurationProperties`; the `cqrsRestClient` bean; registers each client bean once (CDKS registers `HearingClientImpl` both as `@Component` and `@Bean`; not copied) | — |
-| `http/RestClientFactoryConfig` | As CDKS: pooled Apache HttpClient 5 (a `CloseableHttpClient` per `RestClient` with automatic retries off; since CRA-499, after the PR #16 review, **each client has its own pool**, because the connect timeout is a pool setting, and the factory bean closes the clients it built on shutdown) and `RestClientFactory.build(baseUrl, defaultHeaders, connectTimeout, readTimeout)` with the static `RestClient.builder()`; CDKS's payload debug-logging option is left out (ADR-011) | NFR-003 |
+| `http/RestClientFactoryConfig` | As CDKS: pooled Apache HttpClient 5 (a `CloseableHttpClient` per `RestClient` with automatic retries off; since CRA-499, after the PR #16 review, **each client has its own pool**, because the connect timeout is a pool setting, and the factory bean closes the clients it built on shutdown; the pool size and idle eviction are `cqrs.client.pool.*` settings since the PR #17 review) and `RestClientFactory.build(baseUrl, defaultHeaders, connectTimeout, readTimeout)` with the static `RestClient.builder()`; CDKS's payload debug-logging option is left out (ADR-011) | NFR-003 |
 | `http/CorrelationIdInterceptor` | Copies the inbound `CPPCLIENTCORRELATIONID` (sanitised as CDKS `CorrelationIds.sanitise`: `[A-Za-z0-9._:-]{1,64}`) to outbound calls; generates none, writes no MDC | — |
 | `config/TimeConfig` | `Clock` bean (UTC) and the business zone `Europe/London` | OQ-014 |
 | `util/EntityTags` | Parses `If-Match` and formats `ETag` (ADR-008) | FR-011, FR-012 |
@@ -793,6 +793,10 @@ cqrs:
     base-url: ${CP_UD_BASE_URL:http://localhost:8080}   # existing key, already used for usersgroups
     connect-timeout-ms: ${CP_UD_CQRS_CONNECTION_TIMEOUT_MS:2000}
     read-timeout-ms: ${CP_UD_CQRS_READ_TIMEOUT_MS:5000}
+    pool:                                                  # each client's own pool (CRA-499, PR #17 review)
+      max-total: ${CP_UD_CQRS_POOL_MAX_TOTAL:200}
+      max-per-route: ${CP_UD_CQRS_POOL_MAX_PER_ROUTE:50}
+      idle-eviction-ms: ${CP_UD_CQRS_POOL_IDLE_EVICTION_MS:180000}
     headers:
       cjs-cppuid: ${CP_UD_CJSCPPUID_HEADER:CJSCPPUID}       # as CDKS's CP_CDK_CJSCPPUID_HEADER
     hearing:
@@ -816,6 +820,7 @@ unstructured-drafts:
 | `UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID` | **already in Flux** | the System Users member the service uses for reference data (§4.9). Read as CDKS reads `CASEDOCUMENTKNOWLEDGE_SYSTEM_USER_ID`: `util/EnvironmentUtil.getSystemUserId(Environment)`, at the point of the call, `IllegalStateException` if missing or not a UUID. A platform-set key, so it keeps its own name (not `CP_UD_`) |
 | `CP_UD_REASONS_VALIDATION_ENABLED` | **no** (default `false`); set `true` per environment once TC-8 is live there | ADR-003 |
 | `CP_UD_CQRS_CONNECTION_TIMEOUT_MS`, `CP_UD_CQRS_READ_TIMEOUT_MS` | optional | defaults 2000 and 5000 ms, as above (CDKS's `CP_CDK_CQRS_*` with this service's prefix) |
+| `CP_UD_CQRS_POOL_MAX_TOTAL`, `CP_UD_CQRS_POOL_MAX_PER_ROUTE`, `CP_UD_CQRS_POOL_IDLE_EVICTION_MS` | optional | each client's pool: defaults 200, 50 and 180000 ms (CDKS hard-codes these; settings here since the PR #17 review) |
 | `CP_UD_CJSCPPUID_HEADER` | optional | default `CJSCPPUID` (CDKS sets `CP_CDK_CJSCPPUID_HEADER: CJSCPPUID` in `cpp-aks-deploy`; not needed here) |
 
 Paths, media types and the zone are code-level constants in YAML, not environment keys. Tests set

@@ -71,11 +71,11 @@ class HearingClientImplTest {
     @BeforeEach
     void createClient() {
         WIREMOCK.resetAll();
-        factory = new RestClientFactory();
+        factory = new RestClientFactory(10, 5, Duration.ofMinutes(1));
         final RestClient restClient = factory
                 .build(WIREMOCK.baseUrl(), null, Duration.ofMillis(500), Duration.ofMillis(500));
         client = new HearingClientImpl(restClient,
-                new CQRSClientProperties(WIREMOCK.baseUrl(), 500, 500, null),
+                new CQRSClientProperties(WIREMOCK.baseUrl(), 500, 500, null, null),
                 new HearingClientConfig(ACCEPT, PATH), new HearingDtoMapper());
     }
 
@@ -215,7 +215,7 @@ class HearingClientImplTest {
         final RestClient refused = factory
                 .build("http://localhost:1", null, Duration.ofMillis(500), Duration.ofMillis(500));
         final HearingClient refusedClient = new HearingClientImpl(refused,
-                new CQRSClientProperties("http://localhost:1", 500, 500, null),
+                new CQRSClientProperties("http://localhost:1", 500, 500, null, null),
                 new HearingClientConfig(ACCEPT, PATH), new HearingDtoMapper());
 
         assertThatThrownBy(() -> refusedClient.getHearing(HEARING, USER))

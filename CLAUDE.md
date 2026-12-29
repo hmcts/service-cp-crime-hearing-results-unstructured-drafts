@@ -41,7 +41,7 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
   contract's `openapi/openapi-spec.yml` from the classpath. Enabling it in an environment also needs
   the `CP_UD_ARTEMIS_*` broker settings
 - Outbound calls (as CDKS): Apache HttpClient 5 with automatic retries off and a pool per client
-  (the connect timeout is a pool setting), `http/RestClientFactoryConfig` (the factory bean closes
+  (the connect timeout is a pool setting; sizes in `cqrs.client.pool.*`), `http/RestClientFactoryConfig` (the factory bean closes
   its clients on shutdown), one `cqrsRestClient` (static `RestClient.builder()`), client
   settings `cqrs.client.*` in `src/main/resources/application-clients.yml` (imported by
   `application.yaml`); the caller's `CPPCLIENTCORRELATIONID` is copied when safe

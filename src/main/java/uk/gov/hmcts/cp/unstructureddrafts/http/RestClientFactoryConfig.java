@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.common.CQRSClientProperties;
 
 /**
  * The outbound HTTP stack, as CDKS: Apache HttpClient 5 with a connection pool, and a
@@ -33,13 +34,16 @@ import org.springframework.web.client.RestClient;
 public class RestClientFactoryConfig {
 
     /**
-     * The factory the clients' {@code RestClient}s are built with; Spring closes it on shutdown.
+     * The factory the clients' {@code RestClient}s are built with, its pool sized by
+     * {@code cqrs.client.pool}; Spring closes it on shutdown.
      *
+     * @param properties the gateway settings
      * @return the factory
      */
     @Bean
-    public RestClientFactory restClientFactory() {
-        return new RestClientFactory();
+    public RestClientFactory restClientFactory(final CQRSClientProperties properties) {
+        final CQRSClientProperties.Pool pool = properties.pool();
+        return new RestClientFactory(pool.maxTotal(), pool.maxPerRoute(), pool.idleEviction());
     }
 
     /**
@@ -49,11 +53,23 @@ public class RestClientFactoryConfig {
     @Slf4j
     public static class RestClientFactory implements AutoCloseable {
 
-        private static final int MAX_CONNECTIONS = 200;
-        private static final int MAX_CONNECTIONS_PER_ROUTE = 50;
-        private static final TimeValue IDLE_EVICTION = TimeValue.ofMinutes(3);
-
+        private final int maxTotal;
+        private final int maxPerRoute;
+        private final TimeValue idleEviction;
         private final List<CloseableHttpClient> httpClients = new CopyOnWriteArrayList<>();
+
+        /**
+         * A factory whose clients each get a pool of this size.
+         *
+         * @param maxTotal the most connections in a client's pool
+         * @param maxPerRoute the most connections to one host
+         * @param idleEviction how long a connection may stay idle before it is closed
+         */
+        public RestClientFactory(final int maxTotal, final int maxPerRoute, final Duration idleEviction) {
+            this.maxTotal = maxTotal;
+            this.maxPerRoute = maxPerRoute;
+            this.idleEviction = TimeValue.of(idleEviction);
+        }
 
         /**
          * Builds a client.
@@ -76,15 +92,15 @@ public class RestClientFactoryConfig {
             @SuppressWarnings("PMD.CloseResource") // closed by close(), when the context stops
             final CloseableHttpClient httpClient = HttpClients.custom()
                     .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
-                            .setMaxConnTotal(MAX_CONNECTIONS)
-                            .setMaxConnPerRoute(MAX_CONNECTIONS_PER_ROUTE)
+                            .setMaxConnTotal(maxTotal)
+                            .setMaxConnPerRoute(maxPerRoute)
                             .setDefaultConnectionConfig(ConnectionConfig.custom()
                                     .setConnectTimeout(Timeout.of(connectTimeout))
                                     .build())
                             .build())
                     .setDefaultRequestConfig(requestConfig)
                     .evictExpiredConnections()
-                    .evictIdleConnections(IDLE_EVICTION)
+                    .evictIdleConnections(idleEviction)
                     .disableAutomaticRetries()
                     .build();
             httpClients.add(httpClient);
