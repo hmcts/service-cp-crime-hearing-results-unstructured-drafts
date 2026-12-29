@@ -102,6 +102,10 @@ empty tree, or the 5-minute send window (`SEND_IN_PROGRESS`, submit only).
 
 - **Status:** Accepted — option (b), build plus temporary switch, agreed by the requester on 2026-12-23 (team review in the docs PR) · **Date:** 2026-12-23 · **Resolves:** OQ-003, OQ-013, OQ-014, OQ-020
 - **Artefacts:** FR-031 to FR-033, NFR-003, NFR-007; AC-038 to AC-042; `02-design.md` §7, §15
+- **Deferred (2026-12-29):** the reasons requirements are not final (sub-reasons may be added). CRA-500
+  ships a placeholder, `ReasonForUseService`, that checks `REASON_REQUIRED` only and returns no wording.
+  The decision below (reference data client, switch, exemption, "today", wording) stands as the
+  intended design and is revisited when the requirements are agreed; until then no switch or Flux key exists.
 
 ### Context
 §5.1 change 2 (TC-8) is proposed, not live: action name, path, media type and fields may change.

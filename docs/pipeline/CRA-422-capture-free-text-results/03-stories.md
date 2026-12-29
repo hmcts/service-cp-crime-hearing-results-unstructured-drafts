@@ -553,6 +553,15 @@ Standard DoD, plus:
 ## Story 6 — Reason for use: reference data client, validation and temporary switch
 **Jira: [CRA-500](https://hmcts.atlassian.net/browse/CRA-500)** (Sub-task of [CRA-422](https://hmcts.atlassian.net/browse/CRA-422))
 
+> **Placeholder (2026-12-29).** The reasons requirements are not final (sub-reasons may be added), so CRA-500
+> delivers a skeleton only: `services/ReasonForUseService.check(reasonForUse)` returns `REASON_REQUIRED`
+> (`field: reasonForUse`) for a missing or blank code, accepts any other code, and returns `reasonText` `null`
+> (`reason_for_use_text` allows `NULL`); test `ReasonForUseServiceTest`. Done: **AC-038** (at service level).
+> **Deferred** until the requirements are agreed: AC-039 to AC-042 and T-6-1 to T-6-8 below (reference data
+> client and DTO, system user, `REASON_INVALID`, the exemption, the London "today", the switch
+> `CP_UD_REASONS_VALIDATION_ENABLED`, wording, WireMock stubs). No Flux key is needed. The rest of this section is
+> the full design, kept for when the story resumes.
+
 ### Jira fields
 - **Summary:** `CRA-422 | Reason for use: reference data client (system user), REASON_REQUIRED/INVALID and temporary switch`
 - **Type:** Sub-task · **Parent:** CRA-422 · **Labels:** `unstructured-drafts`, `backend`, `claude-generated`, `needs-review`
@@ -573,7 +582,7 @@ class and adds the temporary switch `CP_UD_REASONS_VALIDATION_ENABLED` (default 
 Flux sets `true` once the dataset is live). The call is made **as the system user**, not the caller, never cached.
 
 ### Acceptance criteria
-- [ ] **AC-038** (FR-031): Given no `reasonForUse` (or `""` or whitespace), then `422` with `REASON_REQUIRED` on `field` `reasonForUse`.
+- [x] **AC-038** (FR-031): Given no `reasonForUse` (or `""` or whitespace), then `422` with `REASON_REQUIRED` on `field` `reasonForUse`.
 - [ ] **AC-039** (FR-032): Given `reasonForUse` `"NOT_A_REASON"`, not in the reference data stub for today, then `422` with `REASON_INVALID`; the reference data call carried the configured system user ID, not the caller's.
 - [ ] **AC-040** (FR-032): Given a `DRAFT` row saved with `TESTING`, and reference data today no longer returning `TESTING`, when the user saves again with `TESTING`, then the save succeeds.
 - [ ] **AC-041** (FR-032): Given the same draft, when the user saves with a different retired code, then `422` `REASON_INVALID`.
@@ -683,7 +692,7 @@ the hearing. ADR-005: court centre and room refreshed on every save; missing mea
 - [ ] **T-5A-4** (ADR-005): Court centre and room are read from the sitting day's entry, else `hearing.courtCentre`, and refreshed on **every** save; if either is missing the save is refused with `502 DEPENDENCY_FAILED`, nothing is written, a WARN logs hearing ID and day only, and the counter `unstructured_drafts.court_room.missing` is incremented; both columns stay `NOT NULL` (no `V1002`).
 - [ ] **T-5A-5** (ADR-006, ADR-012): The stored tree is the request after the hearing filter; the service never adds items; an empty tree after filtering is stored and the save succeeds; `caseUrn` and `name` are not stored and the response carries the hearing's values; a subset of the hearing's IDs is saved as sent; unknown properties are dropped (Spring default) and extra IDs removed.
 - [ ] **T-5A-6** (FR-015): A later save replaces the tree, `priority`, `announced_time`, `reason_for_use` and `reason_for_use_text` whole, increments `row_version` by exactly 1, sets `updated_by` and `updated_at`, and leaves `id`, `submission_id`, `hearing_id`, `hearing_day` and `based_on_id` unchanged.
-- [ ] **T-5A-7** (ADR-003): Save writes `reason_for_use_text` per Story 6 (today's wording when valid, stored wording under the exemption, `NULL` when the switch is off).
+- [ ] **T-5A-7** (ADR-003): Save writes `reason_for_use_text` as `ReasonForUseService.check` returns it (`NULL` while Story 6 is a placeholder; later today's wording when valid, stored wording under the exemption, `NULL` when the switch is off).
 - [ ] **T-5A-8** (ADR-001): `announced_time` holds the parsed value only for strict `HH:mm`, else `NULL`; absent stays absent; `content.announcedTime` is the value exactly as sent (never trimmed or normalised).
 - [ ] **T-5A-9** (ADR-013, FR-041): Save does **not** honour `SUBMISSIONS_DISABLED` in this ticket; no `submission_email`, outbox or task row is written; the task manager is not used.
 - [ ] **T-5A-10** (NFR-002, ADR-010): One hearing call, at most one reference data call (none under the exemption, a blank reason or the switch off), one write transaction; no HTTP call inside a transaction; a log-capture assertion shows no text, name or URN in any log line (design 22 risk 6, AC-030 on the save path).
@@ -977,7 +986,7 @@ AC-012 to AC-018, AC-022, AC-032, AC-035 to AC-037, AC-043 to AC-045) · Story 5
 
 | # | Prerequisite | Needed by | Owner | Notes |
 |---|--------------|-----------|-------|-------|
-| X1 | **Flux keys** in `cpp-flux-config` (`apps/base/services/unstructured-drafts-service/` and the stack overlays, for example `apps/overlays/stacks/ste-29/`): `UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID` (already present), `CP_UD_REASONS_VALIDATION_ENABLED=true` only once TC-8 is live in that environment (default `false`). Optional: `CP_UD_CQRS_CONNECTION_TIMEOUT_MS`, `CP_UD_CQRS_READ_TIMEOUT_MS` (defaults 2000, 5000) | Merge of Story 6 (system user key already present; the reasons switch only when TC-8 is live) | Platform / team | A push to `main` deploys; Flux first. `CP_UD_BASE_URL` already exists |
+| X1 | **Flux keys** in `cpp-flux-config` (`apps/base/services/unstructured-drafts-service/` and the stack overlays, for example `apps/overlays/stacks/ste-29/`): `UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID` (already present), `CP_UD_REASONS_VALIDATION_ENABLED=true` only once TC-8 is live in that environment (default `false`; deferred with Story 6, not needed for the placeholder). Optional: `CP_UD_CQRS_CONNECTION_TIMEOUT_MS`, `CP_UD_CQRS_READ_TIMEOUT_MS` (defaults 2000, 5000) | Merge of Story 6 (system user key already present; the reasons switch only when TC-8 is live) | Platform / team | A push to `main` deploys; Flux first. `CP_UD_BASE_URL` already exists |
 | X2 | **TC-8 reasons dataset** (`unstructured-draft-reasons`: action, path, media type, field names, seven CRA-485 entries) | Turning reason validation on per environment (not for merge) | Reference data team with the team | Until live, the switch stays `false` and the service logs it at start-up |
 | X3 | **LLD update for ADR-005**: §2 and §4.2 to say the draft row records the court centre and room from the first save, refreshed each save, and a hearing with neither cannot be saved | Before Story 5A is released to a shared environment (not for merge) | Requester | Follow-up recorded in design 25 |
 | X4 | **OQ-025 — resolved 2026-12-23**: `linkedCaseIds` always holds cases of the same hearing; outside cases are descoped | None | Requester | ADR-006 decision 5 stands |
