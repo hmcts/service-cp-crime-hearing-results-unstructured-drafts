@@ -1,17 +1,31 @@
 package uk.gov.hmcts.cp.unstructureddrafts.services;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot.DayLocation;
+import uk.gov.hmcts.cp.unstructureddrafts.domain.Submission;
 import uk.gov.hmcts.cp.unstructureddrafts.domain.content.SubmissionContent;
 import uk.gov.hmcts.cp.unstructureddrafts.exception.Dependency;
 import uk.gov.hmcts.cp.unstructureddrafts.exception.DependencyFailedException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.DraftChangedException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.RulesFailedException;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.DraftContent;
+import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.RuleError;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.SubmissionState;
 import uk.gov.hmcts.cp.unstructureddrafts.services.HearingCheckService.Operation;
+import uk.gov.hmcts.cp.unstructureddrafts.services.SubmissionWriter.DraftOrigin;
+import uk.gov.hmcts.cp.unstructureddrafts.services.SubmissionWriter.DraftValues;
+import uk.gov.hmcts.cp.unstructureddrafts.services.mapper.DraftContentMapper;
 import uk.gov.hmcts.cp.unstructureddrafts.services.mapper.SubmissionStateMapper;
+import uk.gov.hmcts.cp.unstructureddrafts.util.EntityTags;
 
 /**
  * Orchestrates the operations (design 8). Opens no transaction itself: the hearing is called with no
@@ -21,12 +35,20 @@ import uk.gov.hmcts.cp.unstructureddrafts.services.mapper.SubmissionStateMapper;
 @Service
 public class SubmissionService {
 
+    public static final String COURT_ROOM_MISSING_COUNTER = "unstructured_drafts.court_room.missing";
+
     private static final SubmissionContent NOTHING_STORED =
             new SubmissionContent(SubmissionContent.SCHEMA_VERSION, null, List.of(), List.of());
 
     private final HearingCheckService hearingCheckService;
     private final SubmissionQueryService submissionQueryService;
     private final SubmissionStateMapper submissionStateMapper;
+    private final DraftStructureValidator draftStructureValidator;
+    private final DraftRulesValidator draftRulesValidator;
+    private final ReasonForUseService reasonForUseService;
+    private final DraftContentMapper draftContentMapper;
+    private final SubmissionWriter submissionWriter;
+    private final MeterRegistry meterRegistry;
 
     /**
      * Creates the service.
@@ -34,13 +56,31 @@ public class SubmissionService {
      * @param hearingCheckService reads the hearing and checks trees against it
      * @param submissionQueryService reads the day
      * @param submissionStateMapper builds the response
+     * @param draftStructureValidator the 400 structure rules of a save
+     * @param draftRulesValidator the 422 business rules of a save
+     * @param reasonForUseService the reason for use check
+     * @param draftContentMapper the request as stored content
+     * @param submissionWriter the one write of a save
+     * @param meterRegistry counts saves refused for a missing court room
      */
     public SubmissionService(final HearingCheckService hearingCheckService,
                              final SubmissionQueryService submissionQueryService,
-                             final SubmissionStateMapper submissionStateMapper) {
+                             final SubmissionStateMapper submissionStateMapper,
+                             final DraftStructureValidator draftStructureValidator,
+                             final DraftRulesValidator draftRulesValidator,
+                             final ReasonForUseService reasonForUseService,
+                             final DraftContentMapper draftContentMapper,
+                             final SubmissionWriter submissionWriter,
+                             final MeterRegistry meterRegistry) {
         this.hearingCheckService = hearingCheckService;
         this.submissionQueryService = submissionQueryService;
         this.submissionStateMapper = submissionStateMapper;
+        this.draftStructureValidator = draftStructureValidator;
+        this.draftRulesValidator = draftRulesValidator;
+        this.reasonForUseService = reasonForUseService;
+        this.draftContentMapper = draftContentMapper;
+        this.submissionWriter = submissionWriter;
+        this.meterRegistry = meterRegistry;
     }
 
     /**
@@ -64,5 +104,89 @@ public class SubmissionService {
                 .map(row -> hearingCheckService.check(hearing, hearingDay, row.getContent(), Operation.LOAD).content())
                 .orElse(NOTHING_STORED);
         return submissionStateMapper.toState(hearingId, hearingDay, day, content, hearing);
+    }
+
+    /**
+     * Saves the day's draft (workflow 2, design 8.2, ADR-008): structure rules, the hearing as the
+     * user, the If-Match comparison, every business rule together, the hearing check, then one write.
+     * A day with only submitted versions starts a new draft from the latest (dormant, Story 5B).
+     *
+     * @param hearingId the hearing
+     * @param hearingDay the sitting day
+     * @param userId the caller
+     * @param ifMatch the {@code If-Match} value as received
+     * @param draft the request
+     * @return the day's state after the save; its draft version is the new ETag
+     */
+    public SubmissionState save(final UUID hearingId, final LocalDate hearingDay, final UUID userId,
+                                final String ifMatch, final DraftContent draft) {
+        final OptionalInt expected = EntityTags.parseIfMatch(ifMatch);
+        draftStructureValidator.check(draft);
+        final Optional<HearingSnapshot> hearing = hearingCheckService.hearing(hearingId, userId.toString());
+        final DayState day = submissionQueryService.currentState(hearingId, hearingDay);
+        if (expected.isEmpty() || expected.getAsInt() != day.currentVersion()) {
+            throw day.currentRow()
+                    .map(current -> new DraftChangedException(current.getUpdatedBy(), current.getUpdatedAt()))
+                    .orElseGet(DraftChangedException::new);
+        }
+
+        final ReasonForUseService.Result reason = reasonForUseService.check(draft.getReasonForUse());
+        final List<RuleError> errors = new ArrayList<>(
+                draftRulesValidator.errors(draft, hearing, hearingDay, day.currentRow().isEmpty()));
+        reason.error().ifPresent(errors::add);
+        if (!errors.isEmpty()) {
+            throw new RulesFailedException(errors);
+        }
+
+        final HearingSnapshot snapshot = hearing.orElseThrow();
+        final SubmissionContent content = hearingCheckService
+                .check(snapshot, hearingDay, draftContentMapper.toContent(draft), Operation.SAVE).content();
+        final DayLocation location = courtRoom(snapshot, hearingId, hearingDay);
+        final DraftValues values = new DraftValues(content, draftContentMapper.toPriority(draft.getPriority()),
+                AnnouncedTimes.parse(draft.getAnnouncedTime()), draft.getReasonForUse(),
+                reasonText(day, draft.getReasonForUse(), reason.reasonText()), location.courtCentreId(),
+                location.courtRoomId(), userId);
+
+        final Submission saved;
+        final Integer basedOnVersion;
+        if (day.draft().isPresent()) {
+            saved = submissionWriter.updateDraft(hearingId, hearingDay, expected.getAsInt(), values);
+            basedOnVersion = day.basedOnVersion();
+        } else if (day.latestSubmitted().isPresent()) {
+            final Submission latest = day.latestSubmitted().get();
+            saved = submissionWriter.insertDraft(hearingId, hearingDay,
+                    new DraftOrigin(latest.getSubmissionId(), latest.getId(), latest.getRowVersion() + 1), values);
+            basedOnVersion = latest.getSubmissionVersion();
+        } else {
+            saved = submissionWriter.insertDraft(hearingId, hearingDay, DraftOrigin.firstSave(), values);
+            basedOnVersion = null;
+        }
+        log.info("Draft saved hearingId={} hearingDay={} submissionId={} rowVersion={}", hearingId, hearingDay,
+                saved.getSubmissionId(), saved.getRowVersion());
+        final DayState after = new DayState(Optional.of(saved), day.latestSubmitted(), day.latestEmail(),
+                basedOnVersion);
+        return submissionStateMapper.toState(hearingId, hearingDay, after, content, snapshot);
+    }
+
+    /** The day's court centre and room (ADR-005); a save without them is refused, 502. */
+    private DayLocation courtRoom(final HearingSnapshot hearing, final UUID hearingId, final LocalDate hearingDay) {
+        final DayLocation location = hearing.sittingDays().get(hearingDay);
+        if (location.courtCentreId() == null || location.courtRoomId() == null) {
+            log.warn("Court centre or room missing on save hearingId={} hearingDay={}", hearingId, hearingDay);
+            meterRegistry.counter(COURT_ROOM_MISSING_COUNTER).increment();
+            throw new DependencyFailedException(Dependency.HEARING);
+        }
+        return location;
+    }
+
+    /**
+     * The reason wording to store: the stored row's when the code is unchanged (a draft, or the
+     * latest version a new draft starts from, ADR-013), otherwise what the reason check returned.
+     */
+    private static String reasonText(final DayState day, final String reasonForUse, final String checkedText) {
+        return day.currentRow()
+                .filter(row -> reasonForUse.equals(row.getReasonForUse()))
+                .map(Submission::getReasonForUseText)
+                .orElse(checkedText);
     }
 }

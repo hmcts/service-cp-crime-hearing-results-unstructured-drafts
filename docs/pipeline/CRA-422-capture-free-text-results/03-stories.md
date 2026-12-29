@@ -646,6 +646,15 @@ Standard DoD, plus:
 ## Story 5A — Save the draft: `saveDraft`
 **Jira: [CRA-501](https://hmcts.atlassian.net/browse/CRA-501)** (Sub-task of [CRA-422](https://hmcts.atlassian.net/browse/CRA-422))
 
+> **Implemented, minimal (with 5B, branch `feat/CRA-501-502-save-draft`).** `SubmissionController.saveDraft`,
+> `SubmissionService.save` (S3 to S12), `DraftStructureValidator`, `DraftRulesValidator`, `AnnouncedTimes`,
+> `mapper/DraftContentMapper`, the `unstructured_drafts.court_room.missing` counter. Tests: `SubmissionServiceTest`
+> (order of checks, first/later/after-submit writes, court room missing), the validator, time and mapper tests,
+> `SaveDraftIT` (AC-010, AC-012, AC-018, AC-020, AC-043, T-5A-3, T-5A-8, T-5A-11, unknown property) and the
+> `StubControllersIT` PUT case (400 for both admitted users). The race cases (AC-014, AC-017) rely on the writer
+> tests in `SubmissionRepositoryIT` (Story 2: lost update, draft already exists). **Not done here:** `ConcurrentSaveIT`, the `unstructured_drafts.draft.saves`
+> counter and the save-path log-capture assertion (T-5A-10); reason checks beyond `REASON_REQUIRED` wait for Story 6.
+
 ### Jira fields
 - **Summary:** `CRA-422 | Save the draft: saveDraft with If-Match, optimistic locking, validation, first and later saves`
 - **Type:** Sub-task · **Parent:** CRA-422 · **Labels:** `unstructured-drafts`, `backend`, `claude-generated`, `needs-review`
@@ -752,6 +761,10 @@ Standard DoD, plus:
 
 ## Story 5B — Save the draft: first save after a submit (dormant)
 **Jira: [CRA-502](https://hmcts.atlassian.net/browse/CRA-502)** (Sub-task of [CRA-422](https://hmcts.atlassian.net/browse/CRA-422))
+
+> **Implemented with 5A.** `SubmissionService.save` inserts a new `DRAFT` from the latest version (same
+> `submission_id`, `based_on_id` = its `id`, `row_version` + 1) and copies its `reason_for_use_text` when the code
+> is unchanged; tested in `SubmissionServiceTest` and `SaveDraftIT` (AC-020, T-5B-3; seeded rows).
 
 ### Jira fields
 - **Summary:** `CRA-422 | Save the draft: first save after a submit starts a new DRAFT from the latest version (dormant)`

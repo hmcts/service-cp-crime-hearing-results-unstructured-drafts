@@ -5,12 +5,14 @@ Magistrates"). Legal advisers type free-text results per offence and application
 sitting day, save them as a draft, and send them to the courthouse admin inbox as numbered
 versions. The only caller is the hearing UI, through the IDAM gateway.
 
-**Current state: `getSubmission` implemented (CRA-499); `saveDraft` next (CRA-422).** Build,
+**Current state: `getSubmission` (CRA-499) and `saveDraft` (CRA-501, CRA-502) implemented; Story 7 (CRA-503) next.** Build,
 security, audit, observability, CI/CD, the Postgres data model (Flyway `V1001`: `submission` and
 `submission_email`, LLD section 2) and the API contract 0.0.3 are in place. All eight operations
 are routed and authorised (CRA-475); `getSubmission` loads the day (reads the hearing as the user,
-then the day, leaves out what the hearing no longer holds, writes nothing), the other seven still
-answer 501. Underneath: RFC 9457 problem details and error mapping (CRA-495), the JPA entities,
+then the day, leaves out what the hearing no longer holds, writes nothing); `saveDraft` saves it
+(structure rules, the hearing as the user, If-Match, all 422 rules together, the hearing check, one
+write; a day with only submitted versions starts a new draft from the latest, dormant until submit
+ships); the other six still answer 501. Underneath: RFC 9457 problem details and error mapping (CRA-495), the JPA entities,
 repositories and read/write services (CRA-496), the hearing client (CRA-497) and the hearing check
 (CRA-498).
 
@@ -67,10 +69,10 @@ Jira: CRA-216 (programme), CRA-451 (API contract), CRA-475 (stub controllers).
 | `.github/pmd-ruleset.xml`, `.github/pmd-test-ruleset.xml` | PMD rules for main and test |
 | `.github/rulesets/*.json` | Record of the live `main` rulesets (GitHub does not read them): `main-review` (1 approval, bypassable when merging a PR) and `main-branch-protection` (required checks, up to date, no bypass). After editing one, apply it with `gh api -X PUT repos/<repo>/rulesets/<id> --input <file>` |
 | `src/main/resources/acl/` | Authorisation rules |
-| `controllers/` | `SubmissionController`, `VersionsController`, `SendStatusController`: implement the generated interfaces (`getSubmission` implemented; the rest 501); `GlobalExceptionHandler` answers every error as a contract problem (`application/problem+json`) |
+| `controllers/` | `SubmissionController`, `VersionsController`, `SendStatusController`: implement the generated interfaces (`getSubmission` and `saveDraft` implemented; the rest 501); `GlobalExceptionHandler` answers every error as a contract problem (`application/problem+json`) |
 | `exception/` | The exceptions services and utilities throw; `GlobalExceptionHandler` maps them to status and code |
 | `domain/`, `domain/content/`, `repo/` | JPA entities `Submission` (`@Version` on `row_version`, jsonb `content` as the records in `domain/content`) and `SubmissionEmail`, and their repositories |
-| `services/` | `SubmissionService` (orchestrates each operation, no transaction; `load`), `mapper/SubmissionStateMapper` (MapStruct, as CDKS: the response and its rules, URNs and names from the hearing), `SubmissionQueryService` (read-only transaction), `SubmissionWriter` (one write transaction, 409 on conflict), `ReasonForUseService` (placeholder, CRA-500: `REASON_REQUIRED` only until the reasons requirements are agreed), `DayState`, `HearingCheckService` (`hearing(…)` reads the hearing as the user, called before the database; `check(…)` removes what the hearing does not hold, logs IDs only) |
+| `services/` | `SubmissionService` (orchestrates each operation, no transaction; `load`, `save`), `DraftStructureValidator` (400), `DraftRulesValidator` (422), `AnnouncedTimes`, `mapper/DraftContentMapper` (the request as stored content), `mapper/SubmissionStateMapper` (MapStruct, as CDKS: the response and its rules, URNs and names from the hearing), `SubmissionQueryService` (read-only transaction), `SubmissionWriter` (one write transaction, 409 on conflict), `ReasonForUseService` (placeholder, CRA-500: `REASON_REQUIRED` only until the reasons requirements are agreed), `DayState`, `HearingCheckService` (`hearing(…)` reads the hearing as the user, called before the database; `check(…)` removes what the hearing does not hold, logs IDs only) |
 | `clients/`, `http/` | CP context API clients as CDKS: `clients/common/CQRSClientProperties`, `clients/config/ClientsConfig` (beans registered once), `clients/hearing/` (`HearingClient`, DTO subset `HearingResponse`, `HearingSnapshot`, `HearingDtoMapper`); the HTTP stack and correlation interceptor |
 | `controllers/accesscontrol/PermissionConstants` | The usersgroups permission and group names the rules check |
 | `src/main/resources/db/migration/` | Flyway migrations (`V<n>__<description>.sql`) |
