@@ -93,9 +93,9 @@ another top-level directory. "Tier": **unit** (no Spring context, Mockito/Assert
 | unit | `services/DayStateTest.java` | new | 2 |
 | unit | `clients/hearing/mapper/HearingDtoMapperTest.java` | new | 3 |
 | unit | `services/HearingCheckServiceTest.java` | new | 3 |
-| unit | `services/SubmissionStateAssemblerTest.java` | new | 4 |
-| unit | `services/mapper/DraftMapperTest.java` | new | 4 |
-| unit | `services/mapper/VersionSummaryMapperTest.java` | new | 4 |
+| unit | `services/mapper/SubmissionStateMapperTest.java` (design 10 table, version summary; replaces the planned assembler, draft and version summary mapper tests) | new | 4 |
+| unit | `services/SubmissionServiceTest.java` (load order) | new | 4 |
+| IT | `integration/GetSubmissionIT.java` | new | 4 |
 | unit | `services/ReasonForUseServiceTest.java` | new | 6 |
 | unit | `clients/config/ClientsConfigTest.java` (`ApplicationContextRunner`, property binding) | new | 6, 7 |
 | unit | `services/AnnouncedTimesTest.java` | new | 5 |
@@ -745,6 +745,30 @@ off) with the WireMock base URL, connect and read 500 ms.
 
 ### Story 4 — Load (`getSubmission`)
 **Jira: [CRA-499](https://hmcts.atlassian.net/browse/CRA-499) (Story 4)**
+
+**Implemented (CRA-499, 2026-12-24).** The load was built with the least code the existing blocks
+allow: one MapStruct mapper, `services/mapper/SubmissionStateMapper` (CDKS style: field-for-field
+mappings generated, the rest default methods), stands in for the planned
+`SubmissionStateAssembler`, `DraftMapper` and `VersionSummaryMapper`. The scenarios below are
+proven by these tests (the `Test:` lines further down are the original plan):
+
+| Scenario | Test |
+|---|---|
+| TS-401 | `GetSubmissionIT.load_nothingSaved_should_answerNotStartedWithEtag0AndOneHearingCall` |
+| TS-402 | `GetSubmissionIT.load_draftOnlyForAnotherDayOrHearing_should_answerNotStarted` |
+| TS-403, TS-404, TS-405, TS-417, TS-418 | `GetSubmissionIT.load_draftWithItemsTheHearingNoLongerHolds_should_leaveThemOutAddNamesAndWriteNothing`; `HearingDtoMapperTest.map_casesAndDefendants_should_deriveUrnAndDisplayName`; `SubmissionStateMapperTest.defendant_theHearingDoesNotName_should_haveNoName` |
+| TS-406, TS-407 | `GetSubmissionIT.load_dayTheHearingDoesNotSit_should_answer200ReadOnly`; `SubmissionStateMapperTest.rules_eachState_should_followDesignTable` (not sitting rows) |
+| TS-408 | `GetSubmissionIT.load_hearingNotFound_should_answer502WithoutTheStoredTree`; `SubmissionServiceTest.load_hearingNotFound_should_throwFailedBeforeReadingTheDatabase` |
+| TS-409 | `GetSubmissionIT.load_hearingRefusesTheUser_should_answer403` |
+| TS-410 | `GetSubmissionIT.load_hearingFails_should_answer502`; timeout, I/O and unparseable at the client tier (TS-305 to TS-307) |
+| TS-411, TS-412 | `SubmissionStateMapperTest.rules_eachState_should_followDesignTable`, `rules_treeWithoutLists_should_beEmpty` (BST date mapping: TS-311) |
+| TS-413 | `SubmissionStateMapperTest.version_sent_should_carrySentAtOnly`, `version_failed_should_carryFailedAtOnly`, `version_withoutEmailRow_should_haveNoNotificationStatus` |
+| TS-414 | `GetSubmissionIT.load_submittedVersionWithFailedEmail_should_answerSubmittedWithLatestVersion` |
+| TS-415 | `GetSubmissionIT.load_draftBasedOnVersionWhoseEmailFailed_should_showBasedOnAndFailedLatestVersion` |
+| TS-416 | `StubControllersIT.callSubmissionOperation_malformedPath_should_answer400InvalidRequest` |
+| TS-419 | `StubControllersIT.loadSubmission_by_each_user_should_answer_200_when_admitted_and_403_otherwise` |
+| order of calls (T-4-3) | `SubmissionServiceTest.load_draftStored_should_readHearingThenDayThenCheckTheStoredTree`, `load_nothingStored_should_mapAnEmptyTreeWithoutChecking` |
+
 
 **TS-401 — A new day loads `NOT_STARTED` with ETag `"0"`**
 - Refs: AC-001, AC-006, AC-008, AC-048, AC-024 · FR-001, FR-002, FR-006, FR-008, FR-039 · NFR-002 · ADR-002 · Tier: IT

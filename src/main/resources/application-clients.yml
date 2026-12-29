@@ -7,6 +7,11 @@ cqrs:
     # Hearing is called while the user waits, once per load and save, with no retry
     connect-timeout-ms: ${CP_UD_CQRS_CONNECTION_TIMEOUT_MS:2000}
     read-timeout-ms: ${CP_UD_CQRS_READ_TIMEOUT_MS:5000}
+    # Each client has its own pool (the connect timeout is a pool setting)
+    pool:
+      max-total: ${CP_UD_CQRS_POOL_MAX_TOTAL:200}
+      max-per-route: ${CP_UD_CQRS_POOL_MAX_PER_ROUTE:50}
+      idle-eviction-ms: ${CP_UD_CQRS_POOL_IDLE_EVICTION_MS:180000}
     headers:
       cjs-cppuid: ${CP_UD_CJSCPPUID_HEADER:CJSCPPUID}
     hearing:

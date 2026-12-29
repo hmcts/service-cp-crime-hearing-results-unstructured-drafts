@@ -5,10 +5,10 @@ Magistrates"). Magistrates' legal advisers type free-text results per offence an
 one hearing sitting day, save them as a draft, and send them to the courthouse admin inbox as
 numbered versions.
 
-> **Status: service foundation, API contract and stub endpoints.** The repository has the HMCTS
-> Spring Boot build, security, audit, observability and CI/CD baseline, and imports API contract
-> 0.0.3. All eight contract operations are routed and authorised, and answer 501 Not Implemented
-> until their behaviour lands (CRA-475).
+> **Status: first operation implemented.** The repository has the HMCTS Spring Boot build,
+> security, audit, observability and CI/CD baseline, and imports API contract 0.0.3. All eight
+> contract operations are routed and authorised (CRA-475). `getSubmission` is implemented
+> (CRA-499); the other seven answer 501 Not Implemented until their behaviour lands.
 
 The REST contract lives in
 [api-cp-crime-hearing-results-unstructured-drafts](https://github.com/hmcts/api-cp-crime-hearing-results-unstructured-drafts).
@@ -27,8 +27,8 @@ The context path is `/unstructured-drafts`; the port is `4550`.
 | GET | `/actuator/prometheus` | Metrics |
 
 The business endpoints are defined by the API contract (eight operations, listed in
-[docs/api-contract.md](docs/api-contract.md)). Each is served by a stub controller that answers
-501 Not Implemented once authorisation admits the request.
+[docs/api-contract.md](docs/api-contract.md)). `getSubmission` is implemented; each other operation
+answers 501 Not Implemented once authorisation admits the request.
 
 ## Security and audit
 

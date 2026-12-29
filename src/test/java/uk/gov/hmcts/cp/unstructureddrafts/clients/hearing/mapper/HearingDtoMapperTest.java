@@ -33,8 +33,13 @@ import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Co
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Defendant;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Hearing;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.HearingDay;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.LegalEntityDefendant;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Offence;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Organisation;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.PersonDefendant;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.PersonDetails;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.ProsecutionCase;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.ProsecutionCaseIdentifier;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Subject;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot.ApplicationView;
@@ -61,10 +66,51 @@ class HearingDtoMapperTest {
         assertThat(snapshot.cases()).containsOnlyKeys(CASE_1, CASE_2, CASE_3);
         assertThat(snapshot.cases().get(CASE_1)).containsOnlyKeys(CASE_1_DEFENDANT);
         assertThat(snapshot.cases().get(CASE_1).get(CASE_1_DEFENDANT))
-                .isEqualTo(new DefendantView(MASTER_DEFENDANT_1, Set.of(CASE_1_OFFENCE)));
+                .isEqualTo(new DefendantView(MASTER_DEFENDANT_1, "SampleFirst1 SAMPLELAST1", Set.of(CASE_1_OFFENCE)));
         assertThat(snapshot.cases().get(CASE_2)).containsOnlyKeys(CASE_2_DEFENDANT_A, CASE_2_DEFENDANT_B);
         assertThat(snapshot.cases().get(CASE_2).get(CASE_2_DEFENDANT_A).offenceIds()).hasSize(3);
         assertThat(snapshot.cases().get(CASE_3).get(CASE_3_DEFENDANT).offenceIds()).containsExactly(CASE_3_OFFENCE);
+        assertThat(snapshot.caseUrns()).containsExactly(Map.entry(CASE_1, "SYNTHURN0001"),
+                Map.entry(CASE_2, "SYNTHURN0003"), Map.entry(CASE_3, "SYNTHURN0002"));
+    }
+
+    @Test
+    void map_casesAndDefendants_should_deriveUrnAndDisplayName() {
+        final Hearing hearing = new Hearing(ID, "MAGISTRATES", null, null, List.of(
+                new ProsecutionCase(CASE_1, new ProsecutionCaseIdentifier(null, "SYNTH-SPI-REF"), List.of(
+                        new Defendant(CASE_1_DEFENDANT, null, null,
+                                new LegalEntityDefendant(new Organisation("SYNTH Org Ltd")), null))),
+                new ProsecutionCase(CASE_2, new ProsecutionCaseIdentifier("SYNTHURN", "SYNTH-SPI-REF"), List.of(
+                        new Defendant(CASE_2_DEFENDANT_A, null,
+                                new PersonDefendant(new PersonDetails("Sam", "Sample")), null, null),
+                        new Defendant(CASE_2_DEFENDANT_B, null,
+                                new PersonDefendant(new PersonDetails(null, "Ilık")), null, null))),
+                new ProsecutionCase(CASE_3, new ProsecutionCaseIdentifier(null, null), List.of(
+                        new Defendant(CASE_3_DEFENDANT, null, new PersonDefendant(new PersonDetails(null, null)),
+                                new LegalEntityDefendant(null), null),
+                        new Defendant(MASTER_DEFENDANT_1, null, new PersonDefendant(null), null, null))),
+                new ProsecutionCase(null, new ProsecutionCaseIdentifier("SYNTHURN-NO-ID", null), null)),
+                null);
+
+        final HearingSnapshot snapshot = mapper.toSnapshot(hearing);
+
+        assertThat(snapshot.caseUrns()).containsExactly(Map.entry(CASE_1, "SYNTH-SPI-REF"), Map.entry(CASE_2, "SYNTHURN"));
+        assertThat(snapshot.cases().get(CASE_1).get(CASE_1_DEFENDANT).displayName()).isEqualTo("SYNTH Org Ltd");
+        assertThat(snapshot.cases().get(CASE_2).get(CASE_2_DEFENDANT_A).displayName()).isEqualTo("Sam SAMPLE");
+        assertThat(snapshot.cases().get(CASE_2).get(CASE_2_DEFENDANT_B).displayName()).isEqualTo("ILIK");
+        assertThat(snapshot.cases().get(CASE_3).get(CASE_3_DEFENDANT).displayName()).isNull();
+        assertThat(snapshot.cases().get(CASE_3).get(MASTER_DEFENDANT_1).displayName()).isNull();
+    }
+
+    @Test
+    void print_nameHoldingRecords_should_printNoNamesOrUrns() {
+        final HearingSnapshot snapshot = mapper.toSnapshot(HearingFixture.response().hearing());
+
+        assertThat(snapshot.toString() + snapshot.cases().get(CASE_1).get(CASE_1_DEFENDANT)
+                + HearingFixture.response().hearing().prosecutionCases())
+                .contains(CASE_1.toString())
+                .doesNotContain("SampleFirst", "SampleLast", "SAMPLELAST", "SYNTHURN");
+        assertThat(new Organisation("SYNTH Org Ltd").toString()).doesNotContain("SYNTH");
     }
 
     @Test
@@ -122,9 +168,10 @@ class HearingDtoMapperTest {
     @Test
     void map_missingListsAndIds_should_readAsEmptyAndSkipEntries() {
         final Hearing hearing = new Hearing(ID, "MAGISTRATES", null, null, List.of(
-                new ProsecutionCase(null, null),
-                new ProsecutionCase(CASE_1, List.of(new Defendant(null, null, null),
-                        new Defendant(CASE_1_DEFENDANT, MASTER_DEFENDANT_1, List.of(new Offence(null)))))),
+                new ProsecutionCase(null, null, null),
+                new ProsecutionCase(CASE_1, null, List.of(new Defendant(null, null, null, null, null),
+                        new Defendant(CASE_1_DEFENDANT, MASTER_DEFENDANT_1, null, null,
+                                List.of(new Offence(null)))))),
                 List.of(new CourtApplication(null, null, null, null),
                         new CourtApplication(BREACH_APPLICATION, new Subject(null), null,
                                 new CourtOrder(List.of(new CourtOrderOffence(CASE_3, null)))),

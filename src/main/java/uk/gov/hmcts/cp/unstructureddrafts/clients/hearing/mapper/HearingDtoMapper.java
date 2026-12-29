@@ -5,9 +5,13 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.CourtApplication;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.CourtApplicationCase;
@@ -17,7 +21,9 @@ import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.De
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Hearing;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.HearingDay;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.Offence;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.PersonDetails;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.ProsecutionCase;
+import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingResponse.ProsecutionCaseIdentifier;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot.ApplicationView;
 import uk.gov.hmcts.cp.unstructureddrafts.clients.hearing.dto.HearingSnapshot.DayLocation;
@@ -48,7 +54,8 @@ public class HearingDtoMapper {
                 MAGISTRATES.equals(hearing.jurisdictionType()),
                 sittingDays(hearing),
                 cases(hearing.prosecutionCases()),
-                applications(hearing.courtApplications()));
+                applications(hearing.courtApplications()),
+                caseUrns(hearing.prosecutionCases()));
     }
 
     private Map<LocalDate, DayLocation> sittingDays(final Hearing hearing) {
@@ -74,7 +81,8 @@ public class HearingDtoMapper {
                 for (final Defendant defendant : listOf(prosecutionCase.defendants())) {
                     if (defendant.id() != null) {
                         defendants.put(defendant.id(),
-                                new DefendantView(defendant.masterDefendantId(), offenceIds(defendant.offences())));
+                                new DefendantView(defendant.masterDefendantId(), displayName(defendant),
+                                        offenceIds(defendant.offences())));
                     }
                 }
                 cases.put(prosecutionCase.id(), defendants);
@@ -110,6 +118,43 @@ public class HearingDtoMapper {
             }
         }
         return applications;
+    }
+
+    /** A case's URN: {@code caseURN}, else the SPI {@code prosecutionAuthorityReference}. */
+    private static Map<UUID, String> caseUrns(final List<ProsecutionCase> prosecutionCases) {
+        final Map<UUID, String> urns = new LinkedHashMap<>();
+        for (final ProsecutionCase prosecutionCase : listOf(prosecutionCases)) {
+            final ProsecutionCaseIdentifier identifier = prosecutionCase.prosecutionCaseIdentifier();
+            if (prosecutionCase.id() != null && identifier != null) {
+                final String urn = identifier.caseURN() == null
+                        ? identifier.prosecutionAuthorityReference() : identifier.caseURN();
+                if (urn != null) {
+                    urns.put(prosecutionCase.id(), urn);
+                }
+            }
+        }
+        return urns;
+    }
+
+    /**
+     * A defendant's name as the contract shows it: "First LAST" (last name upper-cased) for a
+     * person, else the organisation's name, else {@code null}.
+     */
+    private static String displayName(final Defendant defendant) {
+        final PersonDetails person = defendant.personDefendant() == null
+                ? null : defendant.personDefendant().personDetails();
+        final String name;
+        if (person != null && (person.firstName() != null || person.lastName() != null)) {
+            name = Stream.of(person.firstName(),
+                            person.lastName() == null ? null : person.lastName().toUpperCase(Locale.UK))
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining(" "));
+        } else if (defendant.legalEntityDefendant() != null && defendant.legalEntityDefendant().organisation() != null) {
+            name = defendant.legalEntityDefendant().organisation().name();
+        } else {
+            name = null;
+        }
+        return name;
     }
 
     private static UUID subjectMasterDefendantId(final CourtApplication application) {

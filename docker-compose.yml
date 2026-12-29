@@ -13,8 +13,9 @@
 #
 #   psql postgresql://unstructured_drafts:unstructured_drafts@localhost:55433/unstructured_drafts
 #
-# `wiremock` stands in for the Common Platform APIs the service calls. Today that is only the
-# usersgroups permissions lookup made by the authorisation filter; its stubs in docker/wiremock/ are
+# `wiremock` stands in for the Common Platform APIs the service calls: the usersgroups permissions
+# lookup made by the authorisation filter and hearing.get.hearing (hearing
+# 7f1c2a4e-0000-4000-8000-000000000001, sitting 2026-08-13); its stubs in docker/wiremock/ are
 # the ones the integration tests use, so a local run answers exactly as the tests expect.
 #
 #   curl http://localhost:4550/unstructured-drafts/actuator/health/readiness
