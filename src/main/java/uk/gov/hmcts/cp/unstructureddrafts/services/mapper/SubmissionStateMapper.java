@@ -1,5 +1,7 @@
 package uk.gov.hmcts.cp.unstructureddrafts.services.mapper;
 
+import static uk.gov.hmcts.cp.unstructureddrafts.util.Lists.orEmpty;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -87,8 +89,8 @@ public interface SubmissionStateMapper {
                 .reasonForUse(row.getReasonForUse())
                 .priority(toPriority(row.getPriority()))
                 .announcedTime(content.announcedTime())
-                .cases(listOf(content.cases()).stream().map(contentCase -> toCase(contentCase, hearing)).toList())
-                .applications(toApplications(listOf(content.applications())))
+                .cases(orEmpty(content.cases()).stream().map(contentCase -> toCase(contentCase, hearing)).toList())
+                .applications(toApplications(orEmpty(content.applications())))
                 .build();
     }
 
@@ -104,7 +106,7 @@ public interface SubmissionStateMapper {
         return ResultCase.builder()
                 .caseId(contentCase.caseId())
                 .caseUrn(hearing.caseUrns().get(contentCase.caseId()))
-                .defendants(listOf(contentCase.defendants()).stream()
+                .defendants(orEmpty(contentCase.defendants()).stream()
                         .map(defendant -> toDefendant(defendant, defendants.get(defendant.defendantId())))
                         .toList())
                 .build();
@@ -122,7 +124,7 @@ public interface SubmissionStateMapper {
                 .defendantId(defendant.defendantId())
                 .name(view == null ? null : view.displayName())
                 .selected(defendant.selected())
-                .offences(toOffences(listOf(defendant.offences())))
+                .offences(toOffences(orEmpty(defendant.offences())))
                 .build();
     }
 
@@ -138,7 +140,7 @@ public interface SubmissionStateMapper {
     default Rules toRules(final DayState day, final SubmissionContent content, final boolean magistrates,
                           final boolean daySits) {
         final SubmissionStatus status = day.status();
-        final boolean treeEmpty = listOf(content.cases()).isEmpty() && listOf(content.applications()).isEmpty();
+        final boolean treeEmpty = orEmpty(content.cases()).isEmpty() && orEmpty(content.applications()).isEmpty();
         final boolean sending = day.latestEmail().map(email -> email.getEmailStatus() == EmailStatus.SENDING)
                 .orElse(false);
         return Rules.builder()
@@ -211,9 +213,5 @@ public interface SubmissionStateMapper {
     private static Draft emptyDraft() {
         return Draft.builder().draftVersion(0).hasUnsubmittedChanges(false).cases(List.of()).applications(List.of())
                 .build();
-    }
-
-    private static <T> List<T> listOf(final List<T> list) {
-        return list == null ? List.of() : list;
     }
 }

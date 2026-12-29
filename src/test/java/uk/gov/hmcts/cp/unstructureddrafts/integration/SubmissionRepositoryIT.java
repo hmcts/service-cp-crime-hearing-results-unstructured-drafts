@@ -316,6 +316,50 @@ class SubmissionRepositoryIT {
                 .isEqualTo("WINNER");
     }
 
+    /**
+     * The caller read an empty day; before its write, someone else saved and submitted. No DRAFT row
+     * is left for the one-draft index to refuse, so only the re-check of the latest version can.
+     */
+    @Test
+    void writerFirstSave_versionSubmittedSinceTheRead_should_throwDraftChangedAndInsertNothing() {
+        rows.insertSubmitted(HEARING, DAY, UUID.randomUUID(), 1, 2, USER_B, SEEDED_AT);
+
+        assertThatThrownBy(() -> submissionWriter.insertDraft(HEARING, DAY, DraftOrigin.firstSave(),
+                values(fullContent(null), USER_A)))
+                .isInstanceOfSatisfying(DraftChangedException.class,
+                        exception -> assertThat(exception.getUpdatedBy()).isEqualTo(USER_B));
+        assertThat(rows.count()).isOne();
+    }
+
+    /**
+     * Dormant (first save after a submit): the caller read v1 as the latest; before its write,
+     * someone else started a draft from v1 and submitted it as v2.
+     */
+    @Test
+    void writerFirstSaveAfterSubmit_newerVersionSubmittedSinceTheRead_should_throwDraftChangedAndInsertNothing() {
+        final UUID submissionId = UUID.randomUUID();
+        final UUID version1 = rows.insertSubmitted(HEARING, DAY, submissionId, 1, 2, USER_B, SEEDED_AT);
+        rows.insertSubmitted(HEARING, DAY, submissionId, 2, 4, USER_B, SEEDED_AT);
+
+        assertThatThrownBy(() -> submissionWriter.insertDraft(HEARING, DAY,
+                new DraftOrigin(submissionId, version1, 3), values(fullContent(null), USER_A)))
+                .isInstanceOf(DraftChangedException.class);
+        assertThat(rows.count()).isEqualTo(2);
+    }
+
+    @Test
+    void writerFirstSaveAfterSubmit_basedOnTheLatestVersion_should_insertTheDraft() {
+        final UUID submissionId = UUID.randomUUID();
+        rows.insertSubmitted(HEARING, DAY, submissionId, 1, 2, USER_B, SEEDED_AT);
+        final UUID version2 = rows.insertSubmitted(HEARING, DAY, submissionId, 2, 4, USER_B, SEEDED_AT);
+
+        final Submission saved = submissionWriter.insertDraft(HEARING, DAY, new DraftOrigin(submissionId, version2, 5),
+                values(fullContent(null), USER_A));
+
+        assertThat(saved.getBasedOnId()).isEqualTo(version2);
+        assertThat(rows.count()).isEqualTo(3);
+    }
+
     @Test
     void writerFirstSave_draftAlreadyExists_should_throwDraftChanged() {
         rows.insertDraft(HEARING, DAY, UUID.randomUUID(), null, 1, USER_B, SEEDED_AT);

@@ -16,6 +16,7 @@ import uk.gov.hmcts.cp.unstructureddrafts.domain.content.SubmissionContent;
 import uk.gov.hmcts.cp.unstructureddrafts.exception.Dependency;
 import uk.gov.hmcts.cp.unstructureddrafts.exception.DependencyFailedException;
 import uk.gov.hmcts.cp.unstructureddrafts.exception.DraftChangedException;
+import uk.gov.hmcts.cp.unstructureddrafts.exception.InvalidDraftException;
 import uk.gov.hmcts.cp.unstructureddrafts.exception.RulesFailedException;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.DraftContent;
 import uk.gov.hmcts.cp.unstructureddrafts.openapi.model.RuleError;
@@ -36,6 +37,7 @@ import uk.gov.hmcts.cp.unstructureddrafts.util.EntityTags;
 public class SubmissionService {
 
     public static final String COURT_ROOM_MISSING_COUNTER = "unstructured_drafts.court_room.missing";
+    public static final String SAVES_COUNTER = "unstructured_drafts.draft.saves";
 
     private static final SubmissionContent NOTHING_STORED =
             new SubmissionContent(SubmissionContent.SCHEMA_VERSION, null, List.of(), List.of());
@@ -61,7 +63,7 @@ public class SubmissionService {
      * @param reasonForUseService the reason for use check
      * @param draftContentMapper the request as stored content
      * @param submissionWriter the one write of a save
-     * @param meterRegistry counts saves refused for a missing court room
+     * @param meterRegistry counts saves by outcome, and saves refused for a missing court room
      */
     public SubmissionService(final HearingCheckService hearingCheckService,
                              final SubmissionQueryService submissionQueryService,
@@ -120,23 +122,28 @@ public class SubmissionService {
      */
     public SubmissionState save(final UUID hearingId, final LocalDate hearingDay, final UUID userId,
                                 final String ifMatch, final DraftContent draft) {
+        try {
+            return saveCounted(hearingId, hearingDay, userId, ifMatch, draft);
+        } catch (final InvalidDraftException exception) {
+            countSave("invalid");
+            throw exception;
+        } catch (final DraftChangedException exception) {
+            countSave("conflict");
+            throw exception;
+        } catch (final RulesFailedException exception) {
+            countSave("rules_failed");
+            throw exception;
+        }
+    }
+
+    private SubmissionState saveCounted(final UUID hearingId, final LocalDate hearingDay, final UUID userId,
+                                        final String ifMatch, final DraftContent draft) {
         final OptionalInt expected = EntityTags.parseIfMatch(ifMatch);
         draftStructureValidator.check(draft);
         final Optional<HearingSnapshot> hearing = hearingCheckService.hearing(hearingId, userId.toString());
         final DayState day = submissionQueryService.currentState(hearingId, hearingDay);
-        if (expected.isEmpty() || expected.getAsInt() != day.currentVersion()) {
-            throw day.currentRow()
-                    .map(current -> new DraftChangedException(current.getUpdatedBy(), current.getUpdatedAt()))
-                    .orElseGet(DraftChangedException::new);
-        }
-
-        final ReasonForUseService.Result reason = reasonForUseService.check(draft.getReasonForUse());
-        final List<RuleError> errors = new ArrayList<>(
-                draftRulesValidator.errors(draft, hearing, hearingDay, day.currentRow().isEmpty()));
-        reason.error().ifPresent(errors::add);
-        if (!errors.isEmpty()) {
-            throw new RulesFailedException(errors);
-        }
+        checkIfMatch(expected, day);
+        final ReasonForUseService.Result reason = checkRules(draft, hearing, hearingDay, day);
 
         final HearingSnapshot snapshot = hearing.orElseThrow();
         final SubmissionContent content = hearingCheckService
@@ -147,25 +154,70 @@ public class SubmissionService {
                 reasonText(day, draft.getReasonForUse(), reason.reasonText()), location.courtCentreId(),
                 location.courtRoomId(), userId);
 
-        final Submission saved;
-        final Integer basedOnVersion;
-        if (day.draft().isPresent()) {
-            saved = submissionWriter.updateDraft(hearingId, hearingDay, expected.getAsInt(), values);
-            basedOnVersion = day.basedOnVersion();
-        } else if (day.latestSubmitted().isPresent()) {
-            final Submission latest = day.latestSubmitted().get();
-            saved = submissionWriter.insertDraft(hearingId, hearingDay,
-                    new DraftOrigin(latest.getSubmissionId(), latest.getId(), latest.getRowVersion() + 1), values);
-            basedOnVersion = latest.getSubmissionVersion();
-        } else {
-            saved = submissionWriter.insertDraft(hearingId, hearingDay, DraftOrigin.firstSave(), values);
-            basedOnVersion = null;
-        }
+        final Submission saved = write(hearingId, hearingDay, day, expected.getAsInt(), values);
         log.info("Draft saved hearingId={} hearingDay={} submissionId={} rowVersion={}", hearingId, hearingDay,
                 saved.getSubmissionId(), saved.getRowVersion());
         final DayState after = new DayState(Optional.of(saved), day.latestSubmitted(), day.latestEmail(),
-                basedOnVersion);
+                basedOnVersion(day));
         return submissionStateMapper.toState(hearingId, hearingDay, after, content, snapshot);
+    }
+
+    /** S6: If-Match must name the day's current version; otherwise 409 with the current row's saver. */
+    private static void checkIfMatch(final OptionalInt expected, final DayState day) {
+        if (expected.isEmpty() || expected.getAsInt() != day.currentVersion()) {
+            throw day.currentRow()
+                    .map(current -> new DraftChangedException(current.getUpdatedBy(), current.getUpdatedAt()))
+                    .orElseGet(DraftChangedException::new);
+        }
+    }
+
+    /** S7, S8: every business rule together, one 422 listing them all; returns the reason check. */
+    private ReasonForUseService.Result checkRules(final DraftContent draft, final Optional<HearingSnapshot> hearing,
+                                                  final LocalDate hearingDay, final DayState day) {
+        final ReasonForUseService.Result reason = reasonForUseService.check(draft.getReasonForUse());
+        final List<RuleError> errors = new ArrayList<>(
+                draftRulesValidator.errors(draft, hearing, hearingDay, day.currentRow().isEmpty()));
+        reason.error().ifPresent(errors::add);
+        if (!errors.isEmpty()) {
+            throw new RulesFailedException(errors);
+        }
+        return reason;
+    }
+
+    /**
+     * S11: the one write. Updates the day's draft; otherwise inserts one, from the latest version
+     * when the day has only submitted versions (Story 5B), else as a first save.
+     */
+    private Submission write(final UUID hearingId, final LocalDate hearingDay, final DayState day,
+                             final int expectedVersion, final DraftValues values) {
+        final Submission saved;
+        if (day.draft().isPresent()) {
+            saved = submissionWriter.updateDraft(hearingId, hearingDay, expectedVersion, values);
+            countSave("updated");
+        } else {
+            saved = submissionWriter.insertDraft(hearingId, hearingDay, origin(day), values);
+            countSave("created");
+        }
+        return saved;
+    }
+
+    /** Where a new draft starts: the latest version (same submission, row version + 1), or nothing. */
+    private static DraftOrigin origin(final DayState day) {
+        return day.latestSubmitted()
+                .map(latest -> new DraftOrigin(latest.getSubmissionId(), latest.getId(), latest.getRowVersion() + 1))
+                .orElseGet(DraftOrigin::firstSave);
+    }
+
+    /** The version the saved draft is based on: the draft's own, else the latest version's, else none. */
+    private static Integer basedOnVersion(final DayState day) {
+        return day.draft().isPresent()
+                ? day.basedOnVersion()
+                : day.latestSubmitted().map(Submission::getSubmissionVersion).orElse(null);
+    }
+
+    /** One save by outcome (design 17): created, updated, conflict, rules_failed or invalid. */
+    private void countSave(final String outcome) {
+        meterRegistry.counter(SAVES_COUNTER, "outcome", outcome).increment();
     }
 
     /** The day's court centre and room (ADR-005); a save without them is refused, 502. */

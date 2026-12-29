@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
@@ -26,7 +27,14 @@ import uk.gov.hmcts.cp.unstructureddrafts.repo.SubmissionRepository;
  *
  * <ul>
  *   <li>{@link #insertDraft} persists a new DRAFT row (never merges it) and flushes, so the
- *   one-draft unique indexes are checked inside the transaction.</li>
+ *   one-draft unique indexes are checked inside the transaction. It then reads the day's latest
+ *   SUBMITTED row again and rolls back unless it is still the one the save was based on (none for a
+ *   first save): a save and a submit by someone else between the caller's read and this write leave
+ *   no DRAFT row for the indexes to refuse. The re-check comes after the flush so the new row
+ *   already holds the one-draft slot: a later draft insert waits on it, and a submit in progress
+ *   (which turns a DRAFT row into SUBMITTED) makes the insert wait until it commits, so the
+ *   re-check (a new snapshot per statement under READ COMMITTED) sees it. Submit needs no part in
+ *   this.</li>
  *   <li>{@link #updateDraft} loads the day's DRAFT row as a managed entity, compares its row
  *   version with the one expected, applies the values and flushes; Hibernate's
  *   {@code UPDATE ... WHERE id = ? AND row_version = ?} catches a save that committed in between.
@@ -77,7 +85,8 @@ public class SubmissionWriter {
      * @param origin the submission ID, base version and row version of the new row
      * @param values what the user saved
      * @return the stored row
-     * @throws DraftChangedException when the day (or the submission) already has a draft
+     * @throws DraftChangedException when the day (or the submission) already has a draft, or a version
+     *     was submitted since the caller read the day
      */
     public Submission insertDraft(final UUID hearingId, final LocalDate hearingDay, final DraftOrigin origin,
                                   final DraftValues values) {
@@ -91,7 +100,15 @@ public class SubmissionWriter {
         draft.setRowVersion(origin.rowVersion());
         apply(values, draft);
         try {
-            return transactionTemplate.execute(status -> submissionRepository.saveAndFlush(draft));
+            final Optional<Submission> stored = transactionTemplate.execute(status -> {
+                final Submission saved = submissionRepository.saveAndFlush(draft);
+                if (latestSubmittedId(hearingId, hearingDay).equals(Optional.ofNullable(origin.basedOnId()))) {
+                    return Optional.of(saved);
+                }
+                status.setRollbackOnly();
+                return Optional.empty();
+            });
+            return stored.orElseThrow(() -> conflict(hearingId, hearingDay));
         } catch (final DataIntegrityViolationException exception) {
             if (violatesOneDraftIndex(exception)) {
                 throw conflict(hearingId, hearingDay);
@@ -125,6 +142,11 @@ public class SubmissionWriter {
         } catch (final ObjectOptimisticLockingFailureException exception) {
             throw conflict(hearingId, hearingDay);
         }
+    }
+
+    private Optional<UUID> latestSubmittedId(final UUID hearingId, final LocalDate hearingDay) {
+        return submissionRepository.findFirstByHearingIdAndHearingDayAndStatusOrderBySubmissionVersionDesc(
+                hearingId, hearingDay, SubmissionStatus.SUBMITTED).map(Submission::getId);
     }
 
     private void apply(final DraftValues values, final Submission draft) {

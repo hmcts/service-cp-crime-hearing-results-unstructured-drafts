@@ -1,5 +1,7 @@
 package uk.gov.hmcts.cp.unstructureddrafts.services;
 
+import static uk.gov.hmcts.cp.unstructureddrafts.util.Lists.orEmpty;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,18 +49,18 @@ public class DraftRulesValidator {
         if (firstSave && hearing.map(found -> !found.magistrates()).orElse(false)) {
             errors.add(NOT_MAGISTRATES);
         }
-        final List<ResultCase> cases = listOf(draft.getCases());
+        final List<ResultCase> cases = orEmpty(draft.getCases());
         for (int c = 0; c < cases.size(); c++) {
-            final List<ResultDefendant> defendants = listOf(cases.get(c).getDefendants());
+            final List<ResultDefendant> defendants = orEmpty(cases.get(c).getDefendants());
             for (int d = 0; d < defendants.size(); d++) {
-                offenceTexts(listOf(defendants.get(d).getOffences()),
+                offenceTexts(orEmpty(defendants.get(d).getOffences()),
                         "cases[" + c + "].defendants[" + d + "].offences[", errors);
             }
         }
-        final List<ResultApplication> applications = listOf(draft.getApplications());
+        final List<ResultApplication> applications = orEmpty(draft.getApplications());
         for (int a = 0; a < applications.size(); a++) {
             text(applications.get(a).getText(), "applications[" + a + "].text", errors);
-            offenceTexts(listOf(applications.get(a).getOffences()), "applications[" + a + "].offences[", errors);
+            offenceTexts(orEmpty(applications.get(a).getOffences()), "applications[" + a + "].offences[", errors);
         }
         return errors;
     }
@@ -74,9 +76,5 @@ public class DraftRulesValidator {
         if (text != null && text.length() > MAX_TEXT) {
             errors.add(new RuleError("TEXT_TOO_LONG", field, "Result must be 10,000 characters or fewer"));
         }
-    }
-
-    private static <T> List<T> listOf(final List<T> list) {
-        return list == null ? List.of() : list;
     }
 }

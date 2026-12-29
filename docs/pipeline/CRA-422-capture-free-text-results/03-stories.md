@@ -650,10 +650,13 @@ Standard DoD, plus:
 > `SubmissionService.save` (S3 to S12), `DraftStructureValidator`, `DraftRulesValidator`, `AnnouncedTimes`,
 > `mapper/DraftContentMapper`, the `unstructured_drafts.court_room.missing` counter. Tests: `SubmissionServiceTest`
 > (order of checks, first/later/after-submit writes, court room missing), the validator, time and mapper tests,
-> `SaveDraftIT` (AC-010, AC-012, AC-018, AC-020, AC-043, T-5A-3, T-5A-8, T-5A-11, unknown property) and the
-> `StubControllersIT` PUT case (400 for both admitted users). The race cases (AC-014, AC-017) rely on the writer
-> tests in `SubmissionRepositoryIT` (Story 2: lost update, draft already exists). **Not done here:** `ConcurrentSaveIT`, the `unstructured_drafts.draft.saves`
-> counter and the save-path log-capture assertion (T-5A-10); reason checks beyond `REASON_REQUIRED` wait for Story 6.
+> `SaveDraftIT` (AC-010, AC-012, AC-018, AC-020, AC-043, T-5A-3, T-5A-8, T-5A-11, unknown property; a save with
+> an application and its cloned offence, If-Match `"0"` when a draft exists, a first save on a Crown Court
+> hearing, a day without a court room; null list items and U+0000 in a stored text answer 400) and the
+> `StubControllersIT` PUT case (400 for both admitted users). `ConcurrentSaveIT` (AC-014, AC-017, TS-543, TS-544,
+> TS-548: two saves held on a barrier before the write, one 200 and one 409). The
+> `unstructured_drafts.draft.saves{outcome}` counter (TS-542) and the save-path log-capture test (T-5A-10, TS-801)
+> are in `SaveDraftIT`. Reason checks beyond `REASON_REQUIRED` wait for Story 6.
 
 ### Jira fields
 - **Summary:** `CRA-422 | Save the draft: saveDraft with If-Match, optimistic locking, validation, first and later saves`
@@ -764,7 +767,11 @@ Standard DoD, plus:
 
 > **Implemented with 5A.** `SubmissionService.save` inserts a new `DRAFT` from the latest version (same
 > `submission_id`, `based_on_id` = its `id`, `row_version` + 1) and copies its `reason_for_use_text` when the code
-> is unchanged; tested in `SubmissionServiceTest` and `SaveDraftIT` (AC-020, T-5B-3; seeded rows).
+> is unchanged; tested in `SubmissionServiceTest` and `SaveDraftIT` (AC-020, T-5B-3; seeded rows). A save and a
+> submit by someone else between the read and the insert leave no `DRAFT` row for the indexes to refuse, so
+> `SubmissionWriter.insertDraft` re-reads the latest version after its flush, in the same transaction, and rolls
+> back with 409 unless it is still the one the save was based on (none for a first save); ADR-010. Submit needs no
+> change for it. Tested in `SubmissionRepositoryIT` with seeded versions.
 
 ### Jira fields
 - **Summary:** `CRA-422 | Save the draft: first save after a submit starts a new DRAFT from the latest version (dormant)`
