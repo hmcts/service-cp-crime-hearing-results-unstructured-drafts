@@ -35,7 +35,7 @@ cp-task-manager, no Service Bus, no new Drools rule, no new route.
 | OQ-001 announced time | yes | Raw string kept in `content.announcedTime` (what load returns); `announced_time` (TIME) written only when the value is a valid `HH:mm`, otherwise `NULL`. Save never fails on the time | ADR-001 |
 | OQ-002 `hasUnsubmittedChanges` | yes | `true` whenever a `DRAFT` row exists, `false` otherwise | ADR-002 |
 | OQ-004 `rules` | no | Computed as designed from state + "day sits" + Magistrates' + tree not empty + send window; `canSubmit` is `true` for a submittable draft even while submit answers 501 | ADR-002 |
-| OQ-003 reasons dataset (TC-8) | yes | Build against the proposed §5.1 shape behind `ReferenceDataClient`; temporary switch `CP_UD_REASONS_VALIDATION_ENABLED`, default `false`; set `true` in Flux once TC-8 is live | ADR-003 |
+| OQ-003 reasons dataset (TC-8) | yes | Build against the proposed §5.1 shape behind `ReferenceDataClient`; temporary switch `CP_UD_REASONS_VALIDATION_ENABLED`, default `false`; set `true` in Flux once TC-8 is live. **Deferred:** CRA-500 is a placeholder (`ReasonForUseService`, `REASON_REQUIRED` only) until the reasons requirements are agreed | ADR-003 |
 | OQ-013 `reason_for_use_text` on save | no | Save writes it: from today's list when valid; kept as stored when the retired-but-saved exemption applies; `NULL` while the switch is off | ADR-003 |
 | OQ-014 which "today" | no | Europe/London calendar date at the time of the request | ADR-003 |
 | OQ-020 reference data timeout | no | Read 2 s, connect 1 s, configurable | ADR-003 |
