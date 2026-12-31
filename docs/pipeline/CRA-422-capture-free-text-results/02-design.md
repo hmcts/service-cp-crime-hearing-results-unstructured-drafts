@@ -206,9 +206,9 @@ sequenceDiagram
     S->>H: getHearing(H, as U)
     H-->>S: HearingSnapshot
     S->>Q: currentState(H, D)
-    Q-->>S: DRAFT row, row_version 3, reason TESTING
+    Q-->>S: DRAFT row, row_version 3, reason VOLUME_IN_COURTROOM
     S->>S: If-Match 3 equals 3
-    S->>R: check reason, exemption TESTING
+    S->>R: check reason, exemption VOLUME_IN_COURTROOM
     R-->>S: same code as saved, accepted without a call
     S->>S: filter tree, court centre and room
     S->>W: save(H, D, expected 3, ...)
@@ -549,7 +549,7 @@ Logged at WARN with hearing ID, outcome and HTTP status only; never the response
 | Action | `referencedata.query.unstructured-draft-reasons` (proposed, §5.1 change 2, TC-8) |
 | Request | `GET {CP_UD_BASE_URL}/referencedata-query-api/query/api/rest/referencedata/unstructured-draft-reasons?date={Europe/London today}` |
 | Headers | `Accept: application/vnd.referencedata.query.unstructured-draft-reasons+json`, `CJSCPPUID: <UNSTRUCTUREDDRAFTS_SYSTEM_USER_ID>` (never the caller's, AC-039) |
-| Response (proposed) | `{ "unstructuredDraftReasons": [ { "id", "reasonCode", "reasonText", "seqNo", "includeInNotifications", "validFrom", "validTo" } ] }` — wrapper and field names are the one class to change when TC-8 confirms them |
+| Response (proposed) | `{ "unstructuredDraftReasons": [ { "id", "reasonCode", "reasonText", "subReason", "seqNo", "includeInNotifications", "validFrom", "validTo" } ] }`; `subReason` is an array of strings in display order, present only for a reason that has sub reasons (`MANDATED_HIGH_RISK_RESULT`) — wrapper and field names are the one class to change when TC-8 confirms them |
 | Timeouts | the gateway client's (`cqrsRestClient`, as CDKS: one client for every CP context API): connect 2 s, read 5 s; no retry; **not cached** (§5, §8) |
 | Failures | timeout or connection failure → `503 DEPENDENCY_UNAVAILABLE`; any non-`200`, unparseable body, entry without `reasonCode` → `502 DEPENDENCY_FAILED` (AC-042). A `403` or `404` means our system user or the dataset is not set up, so it is 502, not a user-facing 403 |
 
@@ -863,7 +863,7 @@ BST edge) adds that file then, for a hearing ID of its own (`…0002` to `…000
 `04-test-specs.md` §2.3 lists).
 
 New reference data stub: `referencedata-unstructured-draft-reasons.json` — `urlPath` as §7, any
-`date`, header `CJSCPPUID` equal to `2222…` → 200 with the seven CRA-485 entries of §5.1;
+`date`, header `CJSCPPUID` equal to `2222…` → 200 with the four CRA-485 entries of §5.1;
 priority-5 fallback for any other `CJSCPPUID` → 403 (proves the caller's ID is never used,
 AC-039). Retired-reason (AC-040, AC-041), timeout and 500 (AC-042) cases are stubbed per test
 through the `WireMockServer` API at a higher priority, so the files stay a working local stack.
