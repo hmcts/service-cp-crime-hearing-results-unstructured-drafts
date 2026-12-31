@@ -26,6 +26,21 @@ overriding any method (CRA-475), so every operation is live, routed and authoris
 501 until its behaviour lands. Implementing an operation means overriding its method in the
 matching controller.
 
+Implemented so far: `getSubmission` (CRA-499) and `saveDraft` (CRA-501, CRA-502); the other six
+answer 501. Notes on the two (CRA-422, CRA-503):
+
+- **A hearing the hearing service does not know** answers `502` on load (`DEPENDENCY_FAILED`) but
+  `422 RULES_FAILED` with `HEARING_DAY_NOT_FOUND` on save (ADR-004): a save checks the hearing as
+  one of its business rules, a load has nothing to show without it.
+- **Reason for use** is a placeholder (CRA-500, ADR-003): only `REASON_REQUIRED` is checked, any
+  other code is accepted, and no wording (`reason_for_use_text`) is stored. The reference data check
+  and `REASON_INVALID` come when the reasons requirements are agreed.
+- **`rules.canSubmit` can be `true`** for a saved draft although `submitVersion` still answers 501:
+  the rule says what the day allows, not which operations are built.
+- **Round trip:** what a save answers is what the next load returns (same body and ETag), in the
+  order sent, as long as the hearing has not changed; a load leaves out what the hearing no longer
+  holds without writing, and the next save removes it from the stored draft (`RoundTripIT`).
+
 ## Operations
 
 All paths are under the context path `/unstructured-drafts`. Action names and permissions are the
@@ -85,8 +100,9 @@ Headers in the contract: `CJSCPPUID` (required; the user, set by the IDAM gatewa
   no operation produces a vendor media type.
 - `StubControllersIT` calls every operation through the real filter chain with the WireMock
   usersgroups users in `docker/wiremock`: the CPR permission holder (`1111…`) and a System Users
-  member (`2222…`) get 501 (200 for `getSubmission`, implemented in CRA-499), any other user gets 403 on the CPR
-  operations and 501 on send-status.
+  member (`2222…`) get 501 (the real outcome for `getSubmission` and `saveDraft`), any other user
+  gets 403 on the CPR operations and 501 on send-status. `RoundTripIT` also checks that a 401 or
+  403 on either implemented operation calls neither the hearing nor the database.
   `ActionHeaderFilterTest` checks each contract path gets its LLD action.
 - `AuditConfigurationIT` starts the application with audit enabled against the real document (the
   audit filter loads its 6 paths); the application would not start without it.

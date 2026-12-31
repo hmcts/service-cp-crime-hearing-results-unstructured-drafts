@@ -833,6 +833,16 @@ Standard DoD, plus:
 ## Story 7 — Round trip, authorisation across both operations, documentation and coverage
 **Jira: [CRA-503](https://hmcts.atlassian.net/browse/CRA-503)** (Sub-task of [CRA-422](https://hmcts.atlassian.net/browse/CRA-422))
 
+> **Implemented, minimal (branch `feat/CRA-503-round-trip`).** No main code changes. `RoundTripIT`: load, save,
+> load, save, stale save with whole-body equality of save and load answers and their ETags (TS-701 to TS-705,
+> AC-019, T-7-1); cases [C3, C2, C1] and offences [O3, O1, O2] kept in the order sent, then the hearing drops C3:
+> the load filters it without writing and the next save removes it (AC-023, TS-707); an item not in the hearing
+> is in neither answer (TS-706); 403 and 401 on both operations make no hearing call and write nothing, and a
+> System Users member runs both (AC-049). Already in place from earlier stories: `StubControllersIT` real
+> outcomes (T-7-2) and the container smoke 200 (TS-709). `docs/api-contract.md` notes (T-7-4). Coverage gate
+> raised from 0.95 to line 0.99 and branch 0.97 (measured 100% and 98.18%, T-7-3). TS-708 is not
+> built: there is no reasons switch (CRA-500 is a placeholder). The `CLAUDE.md` update is proposed in the PR.
+
 ### Jira fields
 - **Summary:** `CRA-422 | Round trip (load, save, load), authorisation check, contract docs and coverage ratchet`
 - **Type:** Sub-task · **Parent:** CRA-422 · **Labels:** `unstructured-drafts`, `backend`, `claude-generated`, `needs-review`
