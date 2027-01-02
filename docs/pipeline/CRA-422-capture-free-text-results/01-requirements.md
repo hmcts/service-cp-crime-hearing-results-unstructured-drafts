@@ -212,7 +212,7 @@ from AC3 to AC5); see OQ-023.
 - **AC-037** (FR-030): Given two offence texts of 10,001 characters and one of exactly 10,000, then `422` `RULES_FAILED` with two `TEXT_TOO_LONG` errors whose `field` paths name the two offences; nothing is written. A text of 10,000 characters alone saves.
 - **AC-038** (FR-031): Given no `reasonForUse` (or `""` or whitespace), then `422` with `REASON_REQUIRED` on `field` `reasonForUse`.
 - **AC-039** (FR-032): Given `reasonForUse` `"NOT_A_REASON"`, not in the reference data stub for today, then `422` with `REASON_INVALID`; the reference data call carried the configured system user ID, not the caller's.
-- **AC-040** (FR-032): Given a `DRAFT` row saved with `TESTING`, and reference data today no longer returning `TESTING`, when the user saves again with `TESTING`, then the save succeeds.
+- **AC-040** (FR-032): Given a `DRAFT` row saved with `VOLUME_IN_COURTROOM`, and reference data today no longer returning `VOLUME_IN_COURTROOM`, when the user saves again with `VOLUME_IN_COURTROOM`, then the save succeeds.
 - **AC-041** (FR-032): Given the same draft, when the user saves with a different retired code, then `422` `REASON_INVALID`.
 - **AC-042** (FR-033): Given reference data times out, then `503` `DEPENDENCY_UNAVAILABLE`; given it answers `500`, then `502` `DEPENDENCY_FAILED`; nothing written.
 - **AC-043** (FR-034): Given a request with no reason and a 10,001-character text, then one `422` response lists both `REASON_REQUIRED` and `TEXT_TOO_LONG`, and its `detail` contains no request value.
@@ -334,7 +334,7 @@ Blocking = must be answered (or explicitly deferred with a default) before Stage
   `REASON_REQUIRED` only; FR-032 and FR-033 wait for the agreed requirements.* Action name, path, media type,
   field names and code format are proposed, not confirmed (§5.1). Without the dataset every save
   fails with 502/503. Options: (a) build against the proposed shape with a WireMock stub of the
-  seven CRA-485 entries, client behind an interface, and do not deploy reason validation until
+  four CRA-485 entries, client behind an interface, and do not deploy reason validation until
   TC-8 closes; (b) the same plus a configuration switch that, while off, accepts any non-blank
   code (REASON_REQUIRED still applies) — not in the LLD; (c) wait for TC-8. Recommendation: (a),
   and decide (b) with the team if TC-8 is not closed before the first deploy. — Owner: team with

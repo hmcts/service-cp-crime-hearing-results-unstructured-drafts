@@ -218,10 +218,10 @@ Matched on `urlPath` `/referencedata-query-api/query/api/rest/referencedata/unst
 
 | Mapping / body file | Match | Answer | Used by |
 |---|---|---|---|
-| `referencedata-unstructured-draft-reasons.json` | priority 1, header `CJSCPPUID` = `2222…` | 200; `{ "unstructuredDraftReasons": [ … ] }` with the seven CRA-485 entries of LLD §5.1 (`id`, `reasonCode`, `reasonText`, `seqNo`, `includeInNotifications`, `validFrom`, `validTo`; synthetic `id`s), plus one unmapped field per entry. **`TESTING` must be one of the seven codes**; if the LLD list has no `TESTING`, Stage 5 uses one of the seven in its place and names it in `support/HearingFixtures` as `RETIRABLE_CODE`. A second code, `VALID_CODE`, is any other of the seven | `SaveDraftReasonsIT`, client tests; local compose only when the switch is set `true` |
+| `referencedata-unstructured-draft-reasons.json` | priority 1, header `CJSCPPUID` = `2222…` | 200; `{ "unstructuredDraftReasons": [ … ] }` with the four CRA-485 entries of LLD §5.1 (`COMPLEXITY`, `MANDATED_HIGH_RISK_RESULT`, `REASONABLE_ADJUSTMENT`, `VOLUME_IN_COURTROOM`; fields `id`, `reasonCode`, `reasonText`, `subReason` (array of strings, on `MANDATED_HIGH_RISK_RESULT` only), `seqNo`, `includeInNotifications`, `validFrom`, `validTo`; synthetic `id`s), plus one unmapped field per entry. `support/HearingFixtures` names `VOLUME_IN_COURTROOM` as `RETIRABLE_CODE`. A second code, `VALID_CODE`, is `COMPLEXITY` | `SaveDraftReasonsIT`, client tests; local compose only when the switch is set `true` |
 | `referencedata-unstructured-draft-reasons-other-user.json` | priority 5, any other `CJSCPPUID` | 403 | TS-603 (proves the caller's ID is never sent) |
 
-Per-test variants (WireMock API, priority 1): the list without `TESTING` ("retired", TS-604,
+Per-test variants (WireMock API, priority 1): the list without `VOLUME_IN_COURTROOM` ("retired", TS-604,
 TS-605, TS-606, TS-546); `fixedDelayMilliseconds: 2000` (timeout, TS-609); 500 (TS-609); 404;
 body `not json`; an entry without `reasonCode` (TS-610); `"fault": "EMPTY_RESPONSE"` (TS-610).
 `NOT_A_REASON` and `OLD_REASON` are never in any list.
@@ -972,8 +972,8 @@ context (`SaveDraftIT`); TS-602 to TS-605, TS-609, TS-611 and TS-612 run in `Sav
 
 **TS-604 — A retired code already saved on the draft is accepted without a call**
 - Refs: AC-040 · FR-032 · NFR-002 · ADR-003 · Tier: unit + IT (switch on)
-- **Given** the switch on, a DRAFT saved (through the API) with `TESTING` (wording W stored), then the reference data
-  variant without `TESTING` **When** saved again with `TESTING` and `If-Match: "1"` **Then** 200
+- **Given** the switch on, a DRAFT saved (through the API) with `VOLUME_IN_COURTROOM` (wording W stored), then the reference data
+  variant without `VOLUME_IN_COURTROOM` **When** saved again with `VOLUME_IN_COURTROOM` and `If-Match: "1"` **Then** 200
   `ETag: "2"`; 0 reference data requests for the second save; `reason_for_use_text` still W.
 - Test: `ReasonForUseServiceTest.check_codeEqualsSavedCode_should_acceptWithStoredWordingWithoutCall`;
   `SaveDraftReasonsIT.saveDraft_retiredCodeAlreadySaved_should_saveWithoutReferenceDataCall`
@@ -987,7 +987,7 @@ context (`SaveDraftIT`); TS-602 to TS-605, TS-609, TS-611 and TS-612 run in `Sav
 
 **TS-606 — No exemption on a first save**
 - Refs: FR-032 · ADR-003 · Tier: unit
-- **Given** a `NOT_STARTED` day and the list without `TESTING` **When** `TESTING` is checked with no
+- **Given** a `NOT_STARTED` day and the list without `VOLUME_IN_COURTROOM` **When** `VOLUME_IN_COURTROOM` is checked with no
   exemption **Then** `REASON_INVALID` after one call.
 - Test: `ReasonForUseServiceTest.check_retiredCodeOnFirstSave_should_failInvalid`
 - To be proven by: result assertion; `verify(referenceDataClient, times(1))`.
@@ -1043,7 +1043,7 @@ context (`SaveDraftIT`); TS-602 to TS-605, TS-609, TS-611 and TS-612 run in `Sav
 
 **TS-612 — Changing a saved reason to another valid one updates the wording**
 - Refs: FR-032 · ADR-003 · Tier: IT (switch on)
-- **Given** the switch on and a draft with `TESTING` (list still has it) **When** saved with `VALID_CODE` **Then** 200, the
+- **Given** the switch on and a draft with `VOLUME_IN_COURTROOM` (list still has it) **When** saved with `VALID_CODE` **Then** 200, the
   row has `VALID_CODE` and its `reasonText`.
 - Test: `SaveDraftReasonsIT.saveDraft_changedValidReason_should_replaceCodeAndWording`
 - To be proven by: column reads (can share TS-611's flow).
@@ -1446,8 +1446,8 @@ context (`SaveDraftIT`); TS-602 to TS-605, TS-609, TS-611 and TS-612 run in `Sav
 
 **TS-546 — The version's retired reason is exempt and its wording copied**
 - Refs: FR-032 · ADR-003, ADR-013 · Tier: IT (switch on)
-- **Given** the switch on, version 2 (seeded) with `reason_for_use` `TESTING` and wording W, and the list without `TESTING`
-  **When** saved with `TESTING` and `"6"` **Then** 200; 0 reference data requests; the new row's
+- **Given** the switch on, version 2 (seeded) with `reason_for_use` `VOLUME_IN_COURTROOM` and wording W, and the list without `VOLUME_IN_COURTROOM`
+  **When** saved with `VOLUME_IN_COURTROOM` and `"6"` **Then** 200; 0 reference data requests; the new row's
   `reason_for_use_text` W. The tree, priority and time are the request's.
 - Test: `SaveDraftReasonsIT.saveDraft_firstSaveAfterSubmitWithVersionReason_should_copyWordingWithoutCall`
   (seeds through `support/SubmissionRows` like `SaveDraftDormantIT`; it needs the switch-on context)
@@ -1745,7 +1745,7 @@ primary tier. Counts are of scenarios; parameterised tests add more executed cas
 - **OP-3 — Resolved (2026-12-23, requester): I/O failures map to 503.** Design §6.4 names timeouts and refused connections;
   `EMPTY_RESPONSE` and connection reset surface as the same `ResourceAccessException`, so TS-306 and
   TS-410 expect 503 `HEARING_UNAVAILABLE`.
-- **OP-4 — Resolved.** `TESTING` is code 5 of the seven CRA-485 entries in LLD §5.1, so AC-040 uses it as is.
+- **OP-4 — Resolved.** LLD §5.1 has four CRA-485 entries and no `TESTING`; AC-040 uses `VOLUME_IN_COURTROOM` (code 4) as the retirable code.
 - **OP-5 — Resolved.** CDKS `CorrelationIds.sanitise` returns `null` for a blank, over-long or illegal value (it drops it, logging a WARN), so TS-308's "not forwarded" matches CDKS.
 - **OP-6 — Resolved.** `ActionRoute` matches path segments with `[^/]+`, so a non-UUID `hearingId` or bad `hearingDay` still matches the `get-submission` route, gets its action and passes the rules; binding then answers 400 `INVALID_REQUEST` (TS-416).
 - **OP-7 — Withdrawn.** CLAUDE.md on `main` already matches `V1001` (PR #13); the specs target `V1001` and the service-level guarantee (TS-208, TS-541).
